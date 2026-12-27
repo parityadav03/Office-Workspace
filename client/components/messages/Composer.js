@@ -4,7 +4,7 @@ import { useContext, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { DemoMemberContext } from '@/lib/api';
 import { avatarColor, initials } from '@/lib/format';
-import { suggestPeople, typedMention } from '@/lib/mentions';
+import { EVERYONE, suggestPeople, typedMention } from '@/lib/mentions';
 import { IconChevronDown, IconSend } from './icons';
 import { KINDS } from './kinds';
 import styles from './messages.module.css';
@@ -40,6 +40,13 @@ function Suggestions({ people, active, shared, onPick }) {
   );
 }
 
+// Who can be mentioned. Everyone comes first when there is more than one other person.
+function mentionable(people, me) {
+  const others = people.filter(({ id }) => id !== me);
+  if (others.length < 2) return others;
+  return [{ ...EVERYONE, position: `Alerts the other ${others.length} people`, company: 'Both companies' }, ...others];
+}
+
 // `replyTo` is the message being answered, if any. `onSend` rejects when the message couldn't be sent,
 // which keeps the text here.
 export default function Composer({ inputRef, people, shared, placeholder, replyTo, disabled, onCancelReply, onSend }) {
@@ -54,7 +61,7 @@ export default function Composer({ inputRef, people, shared, placeholder, replyT
 
   const typed = typedMention(text, caret);
   const suggestions = typed && typed.start !== closedAt
-    ? suggestPeople(people.filter(({ id }) => id !== me), typed.query) : [];
+    ? suggestPeople(mentionable(people, me), typed.query) : [];
   const active = suggestions[Math.min(activeIndex, suggestions.length - 1)];
 
   function change({ target }) {

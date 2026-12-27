@@ -3,7 +3,7 @@
 import { useContext } from 'react';
 import { DemoMemberContext } from '@/lib/api';
 import { avatarColor, clockTime, initials } from '@/lib/format';
-import { isForMe, splitMentions } from '@/lib/mentions';
+import { EVERYONE, isForMe, splitMentions } from '@/lib/mentions';
 import { IconReply } from './icons';
 import { KINDS } from './kinds';
 import Resolution from './Resolution';
@@ -16,12 +16,13 @@ const TAG_CLASS = {
   suggestion: styles.tagSuggestion,
 };
 
-// Colours the people who were mentioned, and this person's own name more strongly.
+// Colours the people who were mentioned, and more strongly what mentions this person.
 function Body({ text, mentions, me }) {
-  const myName = mentions.find(({ id }) => id === me)?.name.toLowerCase();
+  const mine = mentions.find(({ id }) => id === me);
+  const meansMe = mine ? [mine, EVERYONE].map(({ name }) => name.toLowerCase()) : [];
   return splitMentions(text, mentions).map((part, i) => (
     i % 2 === 0 ? part : (
-      <span key={i} className={`${styles.mention} ${part.slice(1).toLowerCase() === myName ? styles.mentionMe : ''}`}>
+      <span key={i} className={`${styles.mention} ${meansMe.includes(part.slice(1).toLowerCase()) ? styles.mentionMe : ''}`}>
         {part}
       </span>
     )

@@ -372,7 +372,7 @@ router.get('/:id/messages', async (req, res) => {
   res.json(chronological.map((row) => presentMessage(row, req.member.id)));
 });
 
-// Everyone in the chat whose name follows an @ is mentioned. `replyTo` is the message being answered.
+// People in the chat are mentioned by an @ with their name, or all at once by @Everyone. `replyTo` is the message being answered.
 router.post('/:id/messages', async (req, res) => {
   const { body: rawBody, kind = 'normal', replyTo } = req.body ?? {};
   const body = typeof rawBody === 'string' ? rawBody.trim() : '';

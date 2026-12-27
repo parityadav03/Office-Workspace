@@ -1,6 +1,9 @@
 const WORD = '[\\p{L}\\p{N}_]';
 const TYPING = new RegExp(`(?<!${WORD})@((?!\\s)[^@]*)$`, 'u');
 
+// Mentions all the others in a chat at once. The message then lists each of them. No member has the ID 0.
+export const EVERYONE = { id: '0', name: 'Everyone' };
+
 // Whether a message mentions this person or replies to one of theirs.
 export function isForMe({ mine, mentions, reply_to }, me) {
   return !mine && (reply_to?.sender_id === me || mentions.some(({ id }) => id === me));
@@ -10,7 +13,7 @@ export function isForMe({ mine, mentions, reply_to }, me) {
 // The server decides who is mentioned, in services/mentions.js. This only finds the same names again.
 export function splitMentions(text, people) {
   if (!people.length) return [text];
-  const names = people
+  const names = [EVERYONE, ...people]
     .map(({ name }) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'))
     .sort((a, b) => b.length - a.length);
   return text.split(new RegExp(`(?<!${WORD})(@(?:${names.join('|')}))(?!${WORD})`, 'iu'));
