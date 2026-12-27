@@ -1,0 +1,386 @@
+-- Standalone MySQL 8 schema based on the supplied Office OS Laravel migrations.
+-- Run once in a fresh demo database, then run seed.sql.
+CREATE DATABASE IF NOT EXISTS office_chat_v2
+    CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE office_chat_v2;
+
+CREATE TABLE users (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    email_verified_at TIMESTAMP NULL,
+    password VARCHAR(255) NOT NULL,
+    remember_token VARCHAR(100) NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE password_reset_tokens (
+    email VARCHAR(255) PRIMARY KEY,
+    token VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE sessions (
+    id VARCHAR(255) PRIMARY KEY,
+    user_id BIGINT UNSIGNED NULL,
+    ip_address VARCHAR(45) NULL,
+    user_agent TEXT NULL,
+    payload LONGTEXT NOT NULL,
+    last_activity INT NOT NULL,
+    INDEX sessions_user_id_index (user_id),
+    INDEX sessions_last_activity_index (last_activity)
+) ENGINE=InnoDB;
+
+CREATE TABLE companies (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    logo_path VARCHAR(255) NULL,
+    industry VARCHAR(255) NULL,
+    size VARCHAR(255) NOT NULL,
+    country VARCHAR(255) NOT NULL,
+    website VARCHAR(255) NULL,
+    leave_year_start TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    address VARCHAR(255) NULL,
+    contact_name VARCHAR(255) NULL,
+    email VARCHAR(255) NULL UNIQUE,
+    phone_code VARCHAR(8) NULL,
+    phone_number VARCHAR(30) NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    features JSON NULL,
+    time_rules JSON NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE positions (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    company_id BIGINT UNSIGNED NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    status TINYINT(1) NOT NULL DEFAULT 1,
+    description TEXT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    deleted_at TIMESTAMP NULL,
+    FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE shifts (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    company_id BIGINT UNSIGNED NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    break_start TIME NOT NULL,
+    break_end TIME NOT NULL,
+    work_days JSON NOT NULL,
+    is_default TINYINT(1) NOT NULL DEFAULT 0,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    deleted_at TIMESTAMP NULL,
+    FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE company_members (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    company_id BIGINT UNSIGNED NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    password VARCHAR(255) NULL,
+    email_verified_at TIMESTAMP NULL,
+    is_owner TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    member_code VARCHAR(255) NULL,
+    position_id BIGINT UNSIGNED NULL,
+    shift_id BIGINT UNSIGNED NULL,
+    own_break_start TIME NULL,
+    own_break_end TIME NULL,
+    employment_type TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    status TINYINT(1) NULL DEFAULT 1,
+    joining_date DATE NULL,
+    image VARCHAR(255) NULL,
+    personal_email VARCHAR(255) NULL,
+    phone_code VARCHAR(8) NULL,
+    phone_number VARCHAR(30) NULL,
+    alternate_code VARCHAR(8) NULL,
+    alternate_contact VARCHAR(30) NULL,
+    address TEXT NULL,
+    access_version INT UNSIGNED NOT NULL DEFAULT 1,
+    access_cache JSON NULL,
+    UNIQUE (company_id, email),
+    UNIQUE (company_id, member_code),
+    FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE,
+    FOREIGN KEY (position_id) REFERENCES positions (id) ON DELETE SET NULL,
+    FOREIGN KEY (shift_id) REFERENCES shifts (id)
+) ENGINE=InnoDB;
+
+CREATE TABLE teams (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    company_id BIGINT UNSIGNED NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    description TEXT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    deleted_at TIMESTAMP NULL,
+    FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE team_members (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    team_id BIGINT UNSIGNED NOT NULL,
+    company_member_id BIGINT UNSIGNED NOT NULL,
+    is_leader TINYINT(1) NOT NULL DEFAULT 0,
+    -- Admins may change who is in the team chat.
+    is_admin TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    UNIQUE (team_id, company_member_id),
+    FOREIGN KEY (team_id) REFERENCES teams (id) ON DELETE CASCADE,
+    FOREIGN KEY (company_member_id) REFERENCES company_members (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE company_relationships (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    inviting_company_id BIGINT UNSIGNED NOT NULL,
+    invited_company_id BIGINT UNSIGNED NULL,
+    invited_by_member_id BIGINT UNSIGNED NULL,
+    invite_company_name VARCHAR(255) NULL,
+    invite_name VARCHAR(255) NOT NULL,
+    invite_email VARCHAR(255) NOT NULL,
+    invite_phone_code VARCHAR(8) NULL,
+    invite_phone VARCHAR(30) NULL,
+    -- Status: 1 invited, 2 pending confirmation, 3 confirmed, 4 declined.
+    status TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    token VARCHAR(255) NULL UNIQUE,
+    invite_sent_at TIMESTAMP NULL,
+    accepted_at TIMESTAMP NULL,
+    declined_at TIMESTAMP NULL,
+    decline_reason VARCHAR(500) NULL,
+    client_token VARCHAR(64) NULL UNIQUE,
+    updates_stopped_at TIMESTAMP NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    UNIQUE (inviting_company_id, invite_email),
+    FOREIGN KEY (inviting_company_id) REFERENCES companies (id) ON DELETE RESTRICT,
+    FOREIGN KEY (invited_company_id) REFERENCES companies (id) ON DELETE RESTRICT,
+    FOREIGN KEY (invited_by_member_id) REFERENCES company_members (id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE company_relationship_contacts (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    company_relationship_id BIGINT UNSIGNED NOT NULL,
+    company_id BIGINT UNSIGNED NOT NULL,
+    company_member_id BIGINT UNSIGNED NOT NULL,
+    note VARCHAR(255) NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    UNIQUE KEY crc_relationship_company_member_unique (company_relationship_id, company_id, company_member_id),
+    FOREIGN KEY (company_relationship_id) REFERENCES company_relationships (id) ON DELETE RESTRICT,
+    FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE,
+    FOREIGN KEY (company_member_id) REFERENCES company_members (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE projects (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    company_id BIGINT UNSIGNED NOT NULL,
+    relationship_id BIGINT UNSIGNED NULL,
+    name VARCHAR(255) NOT NULL,
+    status TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    priority TINYINT UNSIGNED NOT NULL DEFAULT 2,
+    start_date DATE NULL,
+    expected_end_date DATE NULL,
+    delivered_at DATETIME NULL,
+    description TEXT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    features JSON NULL,
+    issue_key VARCHAR(5) NULL,
+    issue_counter INT UNSIGNED NOT NULL DEFAULT 0,
+    UNIQUE (company_id, issue_key),
+    FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE,
+    FOREIGN KEY (relationship_id) REFERENCES company_relationships (id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE project_members (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    project_id BIGINT UNSIGNED NOT NULL,
+    company_member_id BIGINT UNSIGNED NOT NULL,
+    is_leader TINYINT(1) NOT NULL DEFAULT 0,
+    -- Admins may change who is in the project chat.
+    is_admin TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    UNIQUE (project_id, company_member_id),
+    FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE,
+    FOREIGN KEY (company_member_id) REFERENCES company_members (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE shift_past_versions (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    company_id BIGINT UNSIGNED NOT NULL,
+    shift_id BIGINT UNSIGNED NOT NULL,
+    until_date DATE NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    break_start TIME NOT NULL,
+    break_end TIME NOT NULL,
+    work_days JSON NOT NULL,
+    is_default TINYINT(1) NOT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    UNIQUE (shift_id, until_date),
+    FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE,
+    FOREIGN KEY (shift_id) REFERENCES shifts (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE member_timings (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    company_id BIGINT UNSIGNED NOT NULL,
+    company_member_id BIGINT UNSIGNED NOT NULL,
+    from_date DATE NOT NULL,
+    to_date DATE NOT NULL,
+    shift_id BIGINT UNSIGNED NULL,
+    start_time TIME NULL,
+    end_time TIME NULL,
+    break_start TIME NULL,
+    break_end TIME NULL,
+    reason VARCHAR(255) NULL,
+    created_by BIGINT UNSIGNED NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE,
+    FOREIGN KEY (company_member_id) REFERENCES company_members (id) ON DELETE CASCADE,
+    FOREIGN KEY (shift_id) REFERENCES shifts (id),
+    FOREIGN KEY (created_by) REFERENCES company_members (id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE member_past_timings (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    company_id BIGINT UNSIGNED NOT NULL,
+    company_member_id BIGINT UNSIGNED NOT NULL,
+    until_date DATE NOT NULL,
+    shift_id BIGINT UNSIGNED NULL,
+    own_break_start TIME NULL,
+    own_break_end TIME NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    UNIQUE (company_member_id, until_date),
+    FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE,
+    FOREIGN KEY (company_member_id) REFERENCES company_members (id) ON DELETE CASCADE,
+    FOREIGN KEY (shift_id) REFERENCES shifts (id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE conversations (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    -- Type: 1 Direct, 2 Group, 4 Project Team. Types 3 and 5 are retired. Shared groups use 2 with relationship_id.
+    type TINYINT UNSIGNED NOT NULL,
+    project_id BIGINT UNSIGNED NULL,
+    -- Set on a team's chat, which is a type 2 group. A team has at most one.
+    team_id BIGINT UNSIGNED NULL UNIQUE,
+    relationship_id BIGINT UNSIGNED NULL,
+    name VARCHAR(255) NULL,
+    purpose TEXT NULL,
+    created_by BIGINT UNSIGNED NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    -- One internal chat (type 4) per project. Retired types can name a project too, so they don't count.
+    UNIQUE KEY one_chat_per_project ((IF(type = 4, project_id, NULL))),
+    FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE,
+    FOREIGN KEY (relationship_id) REFERENCES company_relationships (id) ON DELETE RESTRICT,
+    FOREIGN KEY (created_by) REFERENCES company_members (id) ON DELETE SET NULL,
+    FOREIGN KEY (team_id) REFERENCES teams (id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE conversation_participants (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    conversation_id BIGINT UNSIGNED NOT NULL,
+    member_id BIGINT UNSIGNED NOT NULL,
+    -- Admins of a shared group. Teams and projects keep theirs in team_members and project_members.
+    is_admin TINYINT(1) NOT NULL DEFAULT 0,
+    last_read_message_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    UNIQUE (conversation_id, member_id),
+    FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE,
+    FOREIGN KEY (member_id) REFERENCES company_members (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE messages (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    conversation_id BIGINT UNSIGNED NOT NULL,
+    sender_member_id BIGINT UNSIGNED NULL,
+    -- Category: 1 Normal, 2 Issue, 3 Error, 4 Suggestion.
+    category TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    -- Body type: 1 Plain, 2 Rich text, 3 Code, 4 Link.
+    body_type TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    reply_to_message_id BIGINT UNSIGNED NULL,
+    body TEXT NOT NULL,
+    -- When an issue or error in a project chat or shared group was marked as resolved, and by whom.
+    -- Empty while it is open.
+    resolved_at TIMESTAMP NULL,
+    resolved_by BIGINT UNSIGNED NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE,
+    FOREIGN KEY (sender_member_id) REFERENCES company_members (id) ON DELETE SET NULL,
+    FOREIGN KEY (resolved_by) REFERENCES company_members (id) ON DELETE SET NULL,
+    FOREIGN KEY (reply_to_message_id) REFERENCES messages (id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE message_attachments (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    message_id BIGINT UNSIGNED NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    file_path VARCHAR(255) NOT NULL,
+    mime_type VARCHAR(255) NOT NULL,
+    size_bytes BIGINT UNSIGNED NOT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    FOREIGN KEY (message_id) REFERENCES messages (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE message_mentions (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    message_id BIGINT UNSIGNED NOT NULL,
+    member_id BIGINT UNSIGNED NOT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    UNIQUE (message_id, member_id),
+    FOREIGN KEY (message_id) REFERENCES messages (id) ON DELETE CASCADE,
+    FOREIGN KEY (member_id) REFERENCES company_members (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE project_collaborations (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    relationship_id BIGINT UNSIGNED NOT NULL,
+    source_project_id BIGINT UNSIGNED NULL,
+    source_group_id BIGINT UNSIGNED NULL,
+    target_project_id BIGINT UNSIGNED NULL,
+    requested_by BIGINT UNSIGNED NOT NULL,
+    invited_member_ids JSON NULL,
+    name VARCHAR(255) NOT NULL,
+    -- Copied to the chat when the invitation is accepted.
+    purpose TEXT NULL,
+    status ENUM('pending','active','rejected','cancelled','disconnected') NOT NULL DEFAULT 'pending',
+    conversation_id BIGINT UNSIGNED NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (relationship_id) REFERENCES company_relationships(id),
+    FOREIGN KEY (source_group_id) REFERENCES conversations(id),
+    FOREIGN KEY (source_project_id) REFERENCES projects(id),
+    FOREIGN KEY (target_project_id) REFERENCES projects(id),
+    FOREIGN KEY (requested_by) REFERENCES company_members(id),
+    FOREIGN KEY (conversation_id) REFERENCES conversations(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE collaboration_activity (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    collaboration_id BIGINT UNSIGNED NOT NULL,
+    actor_id BIGINT UNSIGNED NOT NULL,
+    action VARCHAR(32) NOT NULL,
+    details JSON NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (collaboration_id) REFERENCES project_collaborations(id),
+    FOREIGN KEY (actor_id) REFERENCES company_members(id)
+) ENGINE=InnoDB;

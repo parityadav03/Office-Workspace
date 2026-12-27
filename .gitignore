@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.env
+.env.*
+database/backups/
+output/
+tmp/
+Office-Workspace-chat-*.md
