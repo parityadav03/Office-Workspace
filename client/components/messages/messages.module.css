@@ -1,26 +1,26 @@
 .shell, .newGroupPage, .overview {
   --page: var(--os-canvas);
-  --surface: white;
+  --surface: var(--os-surface);
   --line: var(--os-line);
-  --hover: var(--os-canvas);
+  --hover: var(--os-hover);
   --ink: var(--os-ink);
   --text: var(--os-text);
   --muted: var(--os-muted);
-  --faint: #9aa8ba;
+  --faint: light-dark(#9aa8ba, #71829b);
   --brand: var(--os-blue);
   --brand-strong: var(--os-active);
   --selected: var(--os-wash);
-  --bubble-mine: #eef9fe;
+  --bubble-mine: light-dark(#eef9fe, #12374e);
   --radius: 11px;
 
-  --issue-text: #c2410c;
-  --issue-bg: #fff4ec;
-  --error-text: #b91c1c;
-  --error-bg: #fef2f2;
-  --suggest-text: #1d4ed8;
-  --suggest-bg: #eef4ff;
-  --resolved-text: #15803d;
-  --resolved-bg: #ecfdf3;
+  --issue-text: light-dark(#c2410c, #fb9a55);
+  --issue-bg: light-dark(#fff4ec, #40230f);
+  --error-text: light-dark(#b91c1c, #f98585);
+  --error-bg: light-dark(#fef2f2, #431c22);
+  --suggest-text: light-dark(#1d4ed8, #9dbcff);
+  --suggest-bg: light-dark(#eef4ff, #1e2f55);
+  --resolved-text: light-dark(#15803d, #5fdc8f);
+  --resolved-bg: light-dark(#ecfdf3, #13361f);
   color: var(--text);
   font-size: 13px;
 }
@@ -34,7 +34,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--os-shadow);
@@ -44,7 +44,7 @@
 .chat { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .main[data-dropping=true]::after {
   content: 'Drop files or a folder here'; position: absolute; inset: 8px; z-index: 2; display: grid; place-items: center;
-  border: 2px dashed var(--brand); border-radius: var(--radius); background: rgb(230 246 253 / 90%);
+  border: 2px dashed var(--brand); border-radius: var(--radius); background: light-dark(rgb(230 246 253 / 90%), rgb(18 55 78 / 90%));
   color: var(--brand-strong); font-size: 15px; font-weight: 600; pointer-events: none;
 }
 .empty { align-items: center; justify-content: center; color: var(--muted); text-align: center; padding: 24px; }
@@ -105,7 +105,7 @@
 
 .errorText {
   margin: 6px 10px;
-  color: #b91c1c;
+  color: light-dark(#b91c1c, #f98585);
   font-size: 12px;
 }
 
@@ -171,7 +171,7 @@
   padding: 4px 10px;
   border: 0;
   border-radius: 999px;
-  background: #e0f2fe;
+  background: light-dark(#e0f2fe, #164a68);
   color: var(--brand-strong);
   font: inherit;
   font-size: 12px;
@@ -203,7 +203,7 @@
 }
 
 .primaryBtn:hover:not(:disabled) {
-  background: var(--brand-strong);
+  background: var(--os-strong);
 }
 
 .primaryBtn:disabled {
@@ -259,7 +259,7 @@
 .rosterDetails dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .membersPanel { padding: 12px 16px; }
 .details .membersPanel { padding: 0; }
-.membersPanel h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.membersPanel h3 { margin: 0 0 4px; font-size: 14px; font-weight: 700; color: var(--ink); }
 .membersPanel ul { margin: 0; padding: 0; list-style: none; }
 .membersPanel li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0; }
 .membersPanel li + li { border-top: 1px solid var(--line); }
@@ -268,7 +268,7 @@
 .membersPanel li button { padding: 6px 9px; }
 .adminBadge {
   display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 7px 1px 5px; border-radius: 999px;
-  background: #fff4d6; color: #8a5a00; font-size: 11px; font-weight: 600;
+  background: light-dark(#fff4d6, #45360f); color: light-dark(#8a5a00, #fcd34d); font-size: 11px; font-weight: 600;
 }
 .membersPanel .textInput { margin: 6px 0 2px; }
 .membersPanel .ghostBtn:disabled { opacity: 0.5; cursor: default; }
@@ -350,8 +350,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14.5px;
-  font-weight: 600;
+  font-size: 15.5px;
+  font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--ink);
 }
@@ -482,15 +482,15 @@
 }
 
 .bubbleMine {
-  border-color: #cdeaf9;
+  border-color: light-dark(#cdeaf9, #1e5b7d);
   background: var(--bubble-mine);
   color: var(--ink);
 }
 
 /* Mentions this person, or replies to them */
 .bubbleForMe {
-  border-color: #f5d583;
-  background: #fffaeb;
+  border-color: light-dark(#f5d583, #80621b);
+  background: light-dark(#fffaeb, #352b12);
 }
 
 .mentionMe.mentionMe { background: #fde08a; color: #6b3f00; }
@@ -504,7 +504,7 @@
   border: 0;
   border-left: 3px solid var(--brand);
   border-radius: 5px;
-  background: rgb(15 27 45 / 5%);
+  background: light-dark(rgb(15 27 45 / 5%), rgb(255 255 255 / 7%));
   color: var(--text);
   font: inherit;
   font-size: 12px;
@@ -515,14 +515,14 @@
 .bubble .quote { margin: 2px 0 6px; }
 span.quote { color: var(--muted); }
 button.quote { cursor: pointer; }
-button.quote:hover { background: rgb(15 27 45 / 9%); }
+button.quote:hover { background: light-dark(rgb(15 27 45 / 9%), rgb(255 255 255 / 12%)); }
 .quote strong { display: block; color: var(--brand-strong); font-weight: 600; }
 .quote span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 
 .mention {
   padding: 0 3px;
   border-radius: 4px;
-  background: #d5edfb;
+  background: light-dark(#d5edfb, #1a4f6e);
   color: var(--brand-strong);
   font-weight: 600;
 }
@@ -540,7 +540,8 @@ button.quote:hover { background: rgb(15 27 45 / 9%); }
   color: var(--muted); font: inherit; font-size: 12px; overflow-wrap: anywhere; cursor: pointer;
 }
 .picture:not(:only-child) { width: 150px; height: 110px; }
-.picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* White behind pictures, because parts of them can be see-through. */
+.picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: white; }
 .picture:hover, .fileCard:hover { border-color: var(--brand); }
 
 .fileCard {
@@ -556,14 +557,14 @@ button.quote:hover { background: rgb(15 27 45 / 9%); }
 /* A small sign with the format, also for folders and links */
 .fileSign {
   display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 30px; border-radius: 7px;
-  background: #e8edf3; color: #475569; font-size: 10px; font-weight: 700; line-height: 1; text-transform: uppercase;
+  background: light-dark(#e8edf3, #2b3a52); color: light-dark(#475569, #bccadc); font-size: 10px; font-weight: 700; line-height: 1; text-transform: uppercase;
 }
-.fileSign[data-color=red] { background: #fde8e8; color: #b91c1c; }
-.fileSign[data-color=blue] { background: #e3edfd; color: #1d4ed8; }
-.fileSign[data-color=green] { background: #dcf5e5; color: #15803d; }
-.fileSign[data-color=orange] { background: #ffecdc; color: #b4470c; }
-.fileSign[data-color=purple] { background: #f0e8fd; color: #6d28d9; }
-.fileSign[data-color=folder] { background: #fdf0cc; color: #8a5a00; }
+.fileSign[data-color=red] { background: light-dark(#fde8e8, #4b2129); color: light-dark(#b91c1c, #fca5a5); }
+.fileSign[data-color=blue] { background: light-dark(#e3edfd, #1f345f); color: light-dark(#1d4ed8, #a9c5ff); }
+.fileSign[data-color=green] { background: light-dark(#dcf5e5, #153f2a); color: light-dark(#15803d, #86efac); }
+.fileSign[data-color=orange] { background: light-dark(#ffecdc, #4a2b11); color: light-dark(#b4470c, #fdba74); }
+.fileSign[data-color=purple] { background: light-dark(#f0e8fd, #38275f); color: light-dark(#6d28d9, #cdb6fe); }
+.fileSign[data-color=folder] { background: light-dark(#fdf0cc, #45360f); color: light-dark(#8a5a00, #fcd34d); }
 .fileSign[data-color=link] { background: var(--selected); color: var(--brand-strong); }
 
 .tagIssue,
@@ -663,7 +664,7 @@ button.quote:hover { background: rgb(15 27 45 / 9%); }
   border: 1px solid var(--os-border);
   border-radius: 6px;
   background: var(--surface);
-  color: #334155;
+  color: var(--text);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -679,7 +680,7 @@ button.quote:hover { background: rgb(15 27 45 / 9%); }
 
 .pickBtn {
   display: flex; align-items: center; gap: 5px; padding: 4px 8px; border: 0; border-radius: 6px;
-  background: transparent; color: #475569; font: inherit; font-size: 12px; cursor: pointer;
+  background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer;
 }
 .pickBtn:hover { background: var(--hover); }
 .pickBtn:disabled { opacity: 0.5; cursor: default; }
@@ -697,7 +698,7 @@ button.quote:hover { background: rgb(15 27 45 / 9%); }
 .waitingFile small { flex-shrink: 0; color: var(--muted); font-size: 11px; }
 .waitingFile button {
   flex-shrink: 0; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: transparent;
-  color: #475569; font: inherit; font-size: 14px; line-height: 1; cursor: pointer;
+  color: var(--text); font: inherit; font-size: 14px; line-height: 1; cursor: pointer;
 }
 .waitingFile button:hover { background: var(--hover); }
 .waitingFile button:disabled { opacity: 0.4; cursor: default; }
@@ -735,7 +736,7 @@ button.quote:hover { background: rgb(15 27 45 / 9%); }
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #475569;
+  color: var(--text);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -781,7 +782,7 @@ button.quote:hover { background: rgb(15 27 45 / 9%); }
 }
 
 .sendBtn:hover {
-  background: var(--brand-strong);
+  background: var(--os-strong);
 }
 
 /* ---------- An opened file or folder, in place of the chat ---------- */
@@ -801,7 +802,7 @@ button.quote:hover { background: rgb(15 27 45 / 9%); }
 .fileActions .errorText { margin: 0; }
 .fileBody { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }
 .pictureFile { display: grid; place-items: center; flex: 1; min-height: 0; padding: 16px; background: var(--page); }
-.pictureFile img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.pictureFile img { max-width: 100%; max-height: 100%; object-fit: contain; background: white; }
 .pdfFile { flex: 1; width: 100%; border: 0; }
 .noPreview { display: grid; justify-items: center; gap: 10px; margin: auto; padding: 24px; color: var(--muted); text-align: center; }
 .noPreview p { margin: 0; }
@@ -830,11 +831,13 @@ button.quote:hover { background: rgb(15 27 45 / 9%); }
 /* ---------- Details beside a chat: About, Show, and buttons for Members and Files and links ---------- */
 
 .infoSection { padding: 14px 8px 12px 16px; }
+.infoSection + .infoSection { border-top: 1px solid var(--line); }
 .infoLabel {
-  display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 8px; color: var(--muted);
-  font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  display: flex; align-items: center; gap: 8px; margin: 0 0 9px;
+  color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.3;
 }
-.infoTitle { margin: 0 0 4px; color: var(--ink); font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.infoLabel::before { content: ''; width: 4px; height: 16px; border-radius: 2px; background: var(--brand); }
+.infoTitle { margin: 0 0 4px; color: var(--ink); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .infoText { margin: 0 0 6px; color: var(--muted); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .infoLink {
   display: block; width: max-content; padding: 0; border: 0; background: none;
@@ -842,16 +845,16 @@ button.quote:hover { background: rgb(15 27 45 / 9%); }
 }
 .infoLink:hover { text-decoration: underline; }
 .infoLink + .infoLink { margin-top: 6px; }
-.infoLabel .infoLink { font-size: 12.5px; letter-spacing: 0; text-transform: none; }
+.infoLabel .infoLink { margin-left: auto; }
 .infoActions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin-top: 10px; }
 .infoActions .infoLink { margin: 0; }
 
-.scope { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 9px; background: #edf1f6; }
+.scope { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 9px; background: light-dark(#edf1f6, #0b1320); }
 .scope button {
   min-height: 27px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent;
   color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
 }
-.scope button[aria-pressed=true] { background: var(--surface); box-shadow: var(--os-shadow); color: var(--ink); }
+.scope button[aria-pressed=true] { background: light-dark(#fff, #2b3a52); box-shadow: var(--os-shadow); color: var(--ink); }
 .fileSearch {
   display: flex; align-items: center; gap: 8px; height: 32px; margin: 8px 0; padding: 0 10px;
   border: 1px solid var(--os-border); border-radius: 8px; color: var(--muted);
@@ -878,7 +881,7 @@ button.quote:hover { background: rgb(15 27 45 / 9%); }
   color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer;
 }
 .showRow:hover { background: var(--hover); }
-.showRow[aria-pressed=true] { background: #f1f4f8; font-weight: 600; }
+.showRow[aria-pressed=true] { background: light-dark(#f1f4f8, #26354d); font-weight: 600; }
 .count { margin-left: auto; color: var(--muted); font-size: 12px; }
 
 /* The buttons stay in view while what one of them has spread below is scrolled. */
@@ -899,7 +902,7 @@ button.quote:hover { background: rgb(15 27 45 / 9%); }
 .panelButton:active:enabled { transform: none; }
 .panelButton:disabled { cursor: default; }
 .panelButton[aria-expanded=true] { --card: var(--selected); border-color: var(--brand); color: var(--brand-strong); }
-.panelButton strong { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.panelButton strong { overflow: hidden; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .panelButton small {
   position: absolute; top: -8px; right: 9px; padding: 1px 8px; border-radius: 999px; background: #fcd34d;
   color: #6b3f00; font-size: 11px; font-weight: 600;
@@ -930,7 +933,7 @@ button.quote:hover { background: rgb(15 27 45 / 9%); }
 .company ~ .company { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .companyName {
   display: flex; justify-content: space-between; gap: 12px; margin: 0 0 10px;
-  color: var(--ink); font-size: 13px; font-weight: 700; overflow-wrap: anywhere;
+  color: var(--ink); font-size: 14px; font-weight: 700; overflow-wrap: anywhere;
 }
 .companyName span { color: var(--muted); font-size: 12px; font-weight: 400; }
 .companyNote { margin: 10px 0 0; color: var(--muted); font-size: 12px; }

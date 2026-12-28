@@ -1,32 +1,42 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
+/* The look is the one chosen with the button in the header or, without a choice, the computer's.
+   light-dark() holds a colour for each of them. */
+:root { color-scheme: light dark; }
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
 body {
-  --os-ink: #0f1b2d;
-  --os-text: #33435a;
-  --os-muted: #66768c;
-  --os-line: #e3e9f1;
-  --os-border: #d6dfea;
+  --os-ink: light-dark(#0f1b2d, #f1f5fb);
+  --os-text: light-dark(#33435a, #cbd6e5);
+  --os-muted: light-dark(#66768c, #97a7bc);
+  --os-line: light-dark(#e3e9f1, #26344a);
+  --os-border: light-dark(#d6dfea, #374963);
   --os-blue: #0ea5e9;
-  --os-active: #0377a8;
-  --os-wash: #e6f6fd;
-  --os-canvas: #f4f7fb;
+  --os-active: light-dark(#0377a8, #5ec8f8);
+  --os-strong: light-dark(#0377a8, #0b7bad); /* Behind white text */
+  --os-wash: light-dark(#e6f6fd, #12374e);
+  --os-surface: light-dark(#fff, #141e2e);
+  --os-hover: light-dark(#f4f7fb, #1e2b3f);
+  --os-canvas: light-dark(#f4f7fb, #0b1320);
+  --os-thumb: light-dark(#8a98ab, #5b6f8e);
   --os-panel: 320px;
   --os-header: 52px;
-  --os-shadow: 0 1px 2px rgb(15 27 45 / 5%);
+  --os-shadow: 0 1px 2px light-dark(rgb(15 27 45 / 5%), rgb(0 0 0 / 30%));
   font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
   font-size: 14px;
   line-height: 1.55;
   background: var(--os-canvas);
   color: var(--os-ink);
+  scrollbar-color: var(--os-thumb) transparent; /* For every scrollbar in the app */
 }
 :focus-visible { outline: 2px solid var(--os-active); outline-offset: 2px; }
 .workspace {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: 264px minmax(0, 1fr);
   grid-template-rows: var(--os-header) minmax(0, 1fr);
   height: 100dvh;
 }
-.workspace-brand, .workspace-header, .workspace-nav { background: white; }
+.workspace-brand, .workspace-header { background: var(--os-surface); }
 .workspace-brand, .workspace-header { border-bottom: 1px solid var(--os-line); }
 .workspace-brand, .workspace-nav { border-right: 1px solid var(--os-line); }
 .workspace-brand a, .workspace-header, .workspace-nav a, .nav-heading, .nav-chat,
@@ -60,7 +70,7 @@ body {
 .workspace-brand svg { margin-left: auto; width: 14px; color: var(--os-muted); }
 .workspace-header { padding: 0 18px; gap: 12px; }
 .workspace-heading { display: grid; min-width: 0; line-height: 1.3; white-space: nowrap; }
-.workspace-title { font-size: 15px; font-weight: 600; }
+.workspace-title { font-size: 16px; font-weight: 700; }
 .workspace-hint { overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--os-muted); }
 .workspace-search {
   height: 32px;
@@ -70,7 +80,8 @@ body {
   line-height: 1.4;
   border: 1px solid var(--os-border);
   border-radius: 8px;
-  color: #7a8aa0;
+  background: var(--os-surface);
+  color: var(--os-muted);
 }
 .workspace-search svg { width: 15px; height: 15px; flex-shrink: 0; }
 .workspace-search:focus-within { border-color: var(--os-blue); box-shadow: 0 0 0 3px var(--os-wash); }
@@ -78,55 +89,71 @@ body {
   width: 100%; min-width: 0; border: 0; outline: none; padding: 0;
   font: inherit; color: var(--os-ink); background: transparent;
 }
-.workspace-search input::placeholder { color: #9aa8ba; }
-.workspace-new, .workspace-demo select, .menu-toggle {
+.workspace-search input::placeholder { color: var(--os-muted); }
+.workspace-new, .workspace-demo select, .menu-toggle, .theme-toggle {
   border: 1px solid var(--os-border); border-radius: 8px;
   height: 28px; padding: 0 12px; color: var(--os-ink);
-  background: white; font: inherit; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer;
+  background: var(--os-surface); font: inherit; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer;
 }
 .workspace-new { gap: 6px; white-space: nowrap; }
 .workspace-new svg, .menu-toggle svg { width: 14px; height: 14px; }
-.workspace-new:hover, .workspace-demo select:hover { background: var(--os-canvas); }
-.workspace-demo { gap: 8px; margin-left: auto; white-space: nowrap; font-size: 12px; color: var(--os-muted); }
+.workspace-new:hover, .workspace-demo select:hover, .theme-toggle:hover { background: var(--os-hover); }
+.workspace-tools { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+.theme-toggle { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+/* Both icons are in the same place. The moon shows in the light look, the sun in the dark one. */
+.theme-toggle svg { grid-area: 1 / 1; width: 17px; height: 17px; }
+.theme-toggle svg:first-child { color: light-dark(#33435a, transparent); }
+.theme-toggle svg:last-child { color: light-dark(transparent, #fcd34d); }
+.workspace-demo { gap: 8px; white-space: nowrap; font-size: 12px; color: var(--os-muted); }
 .workspace-demo select { padding: 0 6px; max-width: 170px; text-overflow: ellipsis; }
 .demo-avatar { width: 32px; height: 32px; border-radius: 50%; margin-left: 4px; }
-.workspace-nav { overflow: auto; padding: 10px 8px 12px; }
+/* The space for the scrollbar is always kept, so nothing moves sideways when a section opens. */
+.workspace-nav { overflow: auto; padding: 10px 2px 12px 10px; scrollbar-gutter: stable; scrollbar-width: thin; }
+/* Each section of chats is a box of its own, and so are the pages below them. */
+.nav-section, .nav-pages {
+  margin-top: 8px; padding: 4px; border: 1px solid var(--os-line); border-radius: 12px;
+  background: var(--os-surface); box-shadow: var(--os-shadow);
+}
 .workspace-nav a, .nav-heading, .nav-chat {
-  min-height: 30px; gap: 9px; padding: 6px 9px;
-  color: var(--os-text); text-decoration: none; border-radius: 7px;
-  font-size: 13px; font-weight: 450; line-height: 1.2;
+  min-height: 36px; gap: 10px; padding: 4px 8px;
+  color: var(--os-ink); text-decoration: none; border-radius: 9px;
+  font-size: 14px; font-weight: 550; line-height: 1.2;
   margin-bottom: 1px;
 }
 .workspace-nav svg { color: var(--os-muted); }
-.workspace-nav a svg { width: 17px; height: 17px; }
-.workspace-nav a:hover, .nav-heading:hover, .nav-chat:hover { background: var(--os-canvas); }
-.workspace-nav a[aria-current] { background: var(--os-wash); color: var(--os-active); font-weight: 600; }
+.workspace-nav a svg { width: 18px; height: 18px; margin: 0 4px; }
+.workspace-nav a:hover, .nav-heading:hover, .nav-chat:hover { background: var(--os-hover); }
+.workspace-nav a[aria-current] { background: var(--os-strong); color: white; font-weight: 650; }
 .workspace-nav a[aria-current] svg { color: inherit; }
+.workspace-nav a[aria-current] .nav-avatar { box-shadow: 0 0 0 1.5px rgb(255 255 255 / 85%); }
+.workspace-nav a[aria-current] .nav-badge:not(.nav-alert) { background: white; color: var(--os-strong); }
 .nav-heading, .nav-chat { width: 100%; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
-.nav-heading { min-height: 28px; margin-top: 10px; color: var(--os-ink); font-size: 12px; font-weight: 600; }
-.nav-heading svg { width: 13px; height: 13px; margin-left: auto; }
-.nav-heading .nav-badge + svg { margin-left: 0; }
-.nav-heading[aria-expanded=false] { color: var(--os-muted); }
-.nav-heading[aria-expanded=false] svg { transform: rotate(-90deg); }
+.nav-heading { font-size: 14.5px; font-weight: 700; }
+.nav-heading > svg { width: 14px; height: 14px; }
+.nav-heading[aria-expanded=false] > svg { transform: rotate(-90deg); }
 .nav-heading[data-current=true] { color: var(--os-active); }
+.nav-icon {
+  display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 8px; background: var(--os-wash);
+}
+.nav-icon svg { width: 16px; height: 16px; color: var(--os-active); }
+.nav-count { color: var(--os-muted); font-size: 12px; font-weight: 600; }
 .nav-avatar {
-  display: grid; place-items: center; flex-shrink: 0; width: 20px; height: 20px; border-radius: 5px;
-  color: white; font-size: 9px; font-weight: 700; line-height: 1;
+  display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 7px;
+  color: white; font-size: 11px; font-weight: 700; line-height: 1;
 }
 .nav-avatar[data-person=true] { border-radius: 50%; }
 .nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
 .nav-name small { color: var(--os-muted); font-size: 12px; }
-.nav-chat[data-unread=true] { color: var(--os-ink); font-weight: 600; }
+.nav-chat[data-unread=true] { font-weight: 700; }
 .nav-badge {
-  display: grid; place-items: center; flex-shrink: 0; min-width: 18px; height: 18px; margin-left: auto; padding: 0 6px;
-  border-radius: 999px; background: var(--os-blue); color: white; font-size: 10px; font-weight: 700;
+  display: grid; place-items: center; flex-shrink: 0; min-width: 20px; height: 20px; margin-left: auto; padding: 0 6px;
+  border-radius: 999px; background: var(--os-strong); color: white; font-size: 11px; font-weight: 700;
 }
 .nav-alert { background: #fcd34d; color: #6b3f00; font-size: 11px; line-height: 1; }
 .nav-alert + .nav-badge { margin-left: -5px; }
-.nav-note { margin: 3px 9px 6px; font-size: 12px; color: var(--os-muted); }
-.nav-pages { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--os-line); }
-.workspace-nav .workspace-new { width: 100%; justify-content: center; height: 36px; margin-bottom: 8px; }
-.workspace-nav .workspace-search { margin-bottom: 4px; }
+.nav-note { margin: 3px 8px 6px; font-size: 12px; color: var(--os-muted); }
+.workspace-nav .workspace-new { width: 100%; justify-content: center; height: 36px; margin-bottom: 8px; font-size: 14px; font-weight: 650; }
+.workspace-nav .workspace-new svg { color: var(--os-active); stroke-width: 2.4; }
 .workspace-nav .workspace-new[aria-current] { background: var(--os-wash); border-color: var(--os-blue); color: var(--os-active); }
 .workspace-main { min-width: 0; min-height: 0; overflow: auto; }
 .menu-toggle, .menu-scrim { display: none; }
@@ -151,7 +178,7 @@ body {
   border: 1px solid var(--os-line);
   border-radius: 13px;
   box-shadow: var(--os-shadow);
-  background: white;
+  background: var(--os-surface);
 }
 .workspace-card h2 { margin: 0; font-size: 18px; }
 .workspace-card h2 a { color: inherit; text-decoration: none; }
@@ -166,7 +193,7 @@ body {
   margin: 16px 8px 0 0; padding: 7px 14px; border-radius: 10px;
   text-decoration: none; border: 1px solid var(--os-border); color: var(--os-ink);
 }
-button.workspace-action { background: white; font-family: inherit; line-height: inherit; cursor: pointer; }
+button.workspace-action { background: var(--os-surface); font-family: inherit; line-height: inherit; cursor: pointer; }
 .workspace-action:hover { background: var(--os-wash); }
 .workspace-back { margin-bottom: 16px; }
 .relationship-badge {
@@ -186,9 +213,9 @@ button.workspace-action { background: white; font-family: inherit; line-height: 
   .workspace-demo > span:first-child { display: none; }
   .workspace-search { height: 44px; }
   .workspace-nav, .menu-scrim { display: none; position: fixed; inset: var(--os-header) 0 0; z-index: 5; }
-  .menu-scrim { display: block; border: 0; background: #0f1b2d40; }
+  .menu-scrim { display: block; border: 0; background: light-dark(#0f1b2d40, #00000099); }
   .workspace-nav[data-open=true] {
-    display: block; width: min(280px, 100%); z-index: 6;
+    display: block; width: min(280px, 100%); z-index: 6; background: var(--os-canvas);
     box-shadow: 0 12px 28px rgb(15 27 45 / 16%);
   }
   .workspace-nav a, .nav-heading, .nav-chat, .workspace-nav .workspace-new { min-height: 44px; }
@@ -207,9 +234,9 @@ button.workspace-action { background: white; font-family: inherit; line-height: 
   .workspace-brand a { width: max-content; }
   .demo-avatar, .workspace-heading { display: none; }
   .workspace-header { display: contents; }
-  .workspace-demo, .menu-toggle { grid-column: 1; grid-row: 1; align-self: center; z-index: 1; }
-  .workspace-demo { justify-self: end; margin-right: 10px; }
+  .workspace-tools, .menu-toggle { grid-column: 1; grid-row: 1; align-self: center; z-index: 1; }
+  .workspace-tools { gap: 6px; margin-right: 10px; }
   .menu-toggle { justify-self: start; margin-left: 10px; }
-  .workspace-demo select { height: 36px; }
+  .workspace-demo select { height: 36px; max-width: 130px; }
   .workspace-grid { grid-template-columns: minmax(0,1fr); }
 }

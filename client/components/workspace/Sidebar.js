@@ -92,16 +92,18 @@ function ChatLink({ chat, current }) {
 }
 
 // `children` are extra search results. A search opens every section that has a match.
-function Section({ label, chats, openId, searching, empty, children }) {
+function Section({ label, icon, chats, openId, searching, empty, children }) {
   const [choice, setChoice] = useState(null); // Open while it has chats, until someone decides otherwise.
   if (searching && !chats.length && !children) return null;
   const open = searching || (choice ?? chats.length > 0);
   return (
-    <section>
+    <section className="nav-section">
       <button type="button" className="nav-heading" aria-expanded={open}
         data-current={!open && chats.some(({ id }) => id === openId)} onClick={() => setChoice(!open)}>
-        {label}
+        <span className="nav-icon"><NavIcon name={icon} /></span>
+        <span className="nav-name">{label}</span>
         {!open && <Unread chats={chats} />}
+        <span className="nav-count" aria-label={`${chats.length} ${chats.length === 1 ? 'chat' : 'chats'}`}>{chats.length}</span>
         <IconChevronDown size={16} />
       </button>
       {open && chats.map((chat) => <ChatLink key={chat.id} chat={chat} current={chat.id === openId} />)}
@@ -161,8 +163,8 @@ export function Sidebar({ open, owner, onNewGroup }) {
 
       {error && <p className="nav-note" role="alert">{error}</p>}
       {openError && <p className="nav-note" role="alert">{openError}</p>}
-      {SECTIONS.map(({ key, label }) => (
-        <Section key={key} label={label} chats={chats.filter((chat) => sectionOf(chat) === key)}
+      {SECTIONS.map(({ key, label, icon }) => (
+        <Section key={key} label={label} icon={icon} chats={chats.filter((chat) => sectionOf(chat) === key)}
           openId={creating ? null : chatId} searching={Boolean(q)} empty={loading ? 'Loading…' : 'No chats yet'}>
           {key === 'coworkers' && people.length > 0 && (
             <>

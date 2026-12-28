@@ -32,8 +32,8 @@ export default function Messages() {
         {activeId && loading ? <p role="status">Loading chat…</p> : (
           <>
             <svg width="68" height="68" viewBox="0 0 68 68" fill="none" aria-hidden="true">
-              <circle cx="34" cy="34" r="34" fill="#e5f6fd" />
-              <path d="M30 38v4a4 4 0 0 0 4 4h11l6 5V32a4 4 0 0 0-4-4h-4" fill="white" stroke="#079edc" strokeWidth="2" strokeLinejoin="round" />
+              <circle cx="34" cy="34" r="34" fill="var(--selected)" />
+              <path d="M30 38v4a4 4 0 0 0 4 4h11l6 5V32a4 4 0 0 0-4-4h-4" fill="var(--surface)" stroke="#079edc" strokeWidth="2" strokeLinejoin="round" />
               <path d="M17 25a5 5 0 0 1 5-5h17a5 5 0 0 1 5 5v9a5 5 0 0 1-5 5H25l-8 6Z" fill="#0aa7eb" />
               <path d="M24 28h13m-13 5h8" stroke="white" strokeWidth="2" strokeLinecap="round"/>
             </svg>

@@ -8,6 +8,7 @@ import NewGroupPage from '../messages/NewGroupPage';
 import { useInbox } from '../messages/useInbox';
 import NavIcon from './NavIcon';
 import { NavLink, PageTitle, Sidebar } from './Sidebar';
+import ThemeToggle from './ThemeToggle';
 
 // Roles are labels only: an owner, the lead of a team, or a position. The server decides what each may do.
 const DEMO_MEMBERS = [
@@ -128,15 +129,18 @@ export default function WorkspaceShell({ children }) {
           <NavIcon name={drawer ? 'close' : 'menu'} />
         </button>
         <Suspense><PageTitle /></Suspense>
-        <label className="workspace-demo">
-          <span>Demo user</span>
-          <select aria-label="Demo user" disabled={!memberId} value={memberId ?? '3'} onChange={selectMember}>
-            {DEMO_MEMBERS.map(member => (
-              <option key={member.id} value={member.id}>{member.name} · {member.role}</option>
-            ))}
-          </select>
-          <span className="demo-avatar" aria-hidden="true">{current?.name.slice(2) || 'OS'}</span>
-        </label>
+        <div className="workspace-tools">
+          <ThemeToggle />
+          <label className="workspace-demo">
+            <span>Demo user</span>
+            <select aria-label="Demo user" disabled={!memberId} value={memberId ?? '3'} onChange={selectMember}>
+              {DEMO_MEMBERS.map(member => (
+                <option key={member.id} value={member.id}>{member.name} · {member.role}</option>
+              ))}
+            </select>
+            <span className="demo-avatar" aria-hidden="true">{current?.name.slice(2) || 'OS'}</span>
+          </label>
+        </div>
       </header>
       {drawer && <button className="menu-scrim" aria-label="Close menu" onClick={() => setDrawer(false)} />}
       <Suspense fallback={<nav className="workspace-nav" />}>
