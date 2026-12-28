@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { inTransaction, parseId, pool } from '../db.js';
+import { check, sendCheckErrors } from '../services/checks.js';
 import { GROUP } from '../services/conversation-types.js';
 import { addNote, deliverMessage, hideSoFar } from '../services/messages.js';
 import { publishMessagingEvent } from '../services/messaging-events.js';
 import { activePeople, addMembers, groupDetails, GROUP_DETAILS_ERROR } from '../services/participants.js';
-import { check, memberRoutes, presentRoster, sendCheckErrors } from './roster-chats.js';
+import { memberRoutes, presentRoster } from './roster-chats.js';
 
 // A relationship is one chat for people from any number of companies. The company that started it decides which
 // companies are in it. Each company chooses its own people, and its owner is always in the chat.

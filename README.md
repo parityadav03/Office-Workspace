@@ -1,6 +1,6 @@
 # Office Workspace | Messaging V2
 
-Office Workspace is a local demo of company messaging inside a project portal. Employees can find coworkers, start private conversations and discuss projects. Any number of companies can also work together in a relationship, with one shared chat, while their internal chats stay private.
+Office Workspace is a local demo of company messaging inside a project portal. Employees can find coworkers, start private conversations, discuss projects and share files. Any number of companies can also work together in a relationship, with one shared chat, while their internal chats stay private.
 
 **Current status** — The standalone demo runs on Next.js, Express and MySQL. It models Office OS membership and project concepts. Integration with Office OS sign-in and the Laravel application is still pending.
 
@@ -52,8 +52,9 @@ C2E6 has no team or project and shows how an empty account looks.
 1. **Show a direct message.** In [Messages](http://localhost:3000/messages), choose C1E3 and search for C1E4. In another tab, choose C1E4 and leave the conversation closed. Send two messages from C1E3. If the chat started at zero, C1E4 sees a badge of 2 beside it in the left panel. Open the chat and view the latest message to clear the badge.
 2. **Show a group.** Open Design review as C1E3. Send a Suggestion and view it as C1E5. Reply to it as C1E5, or mention @C1E3, and C1E3 gets an **@** beside the chat. Start with @Everyone instead to alert the whole chat. Switch to C1E2 to show that a coworker outside the group cannot find it.
 3. **Show project context.** As C1E4, open [Projects](http://localhost:3000/projects) and enter Cricket API v3. Its internal chat is available to C1E4. Fantasy App is outside this employee’s seeded assignments.
-4. **Show four companies working together.** Open Cricket Fan App as C1E1 in one tab and as C4E1 in another. Cedar Media joined last, so C4E1 can’t see what was written before. As C1E1, choose **Share older messages** below Cedar Media in the right panel. C4E1 sees everything at once. This can’t be undone, so keep it for the presentation.
-5. **Show how a relationship starts.** As C1E1, choose New group, then Relationship and New relationship, and invite Harbor Sports. C2E1 gets a number beside [Manage relationships](http://localhost:3000/relationships), chooses people and joins. Then suggest another company as C2E1 and approve it as C1E1.
+4. **Show four companies working together.** Open Cricket Fan App as C1E1 in one tab and as C4E1 in another. Cedar Media joined last, so C4E1 can’t see what was written or shared before, such as the picture of the first screens. As C1E1, choose **Share older messages** below Cedar Media in the right panel. C4E1 sees everything at once. This can’t be undone, so keep it for the presentation.
+5. **Show files and links.** In the same chat as C1E1, click the picture, then **Back to chat**. Everything shared is in the right panel under **Files and links**. Search for `pdf`, or choose **Folders** and open live-scores-example. Then drag a file from the computer into the chat and send it.
+6. **Show how a relationship starts.** As C1E1, choose New group, then Relationship and New relationship, and invite Harbor Sports. C2E1 gets a number beside [Manage relationships](http://localhost:3000/relationships), chooses people and joins. Then suggest another company as C2E1 and approve it as C1E1.
 
 ## 02 / Who can talk to whom?
 
@@ -97,7 +98,7 @@ C3E4 can talk to C2E1 in Cricket Fan App. That does not make C2E1 searchable as 
 - **Home** welcomes anyone who has never sent a message with expandable boxes for Coworkers, Teams, Projects, Groups and Relationships. Owners can also answer an invitation there. The regular Home page appears after their first message.
 - **The left panel** is the only list of chats. Each chat sits in one section: **Coworkers** (one-to-one chats and groups), **Teams**, **Projects** or **Relationships**, newest first. A section can be closed and then shows its unread total. The title above the page explains the section of the open chat.
 - **Search** in the left panel filters accessible chat names and finds active coworkers by name or email after a 300 ms pause. The API excludes the caller and returns up to ten matches.
-- **The right panel** describes the open chat. **About** says what it is for, who can see it and links to its project. **Show** counts the messages and can limit the chat to issues, errors or suggestions. In project and relationship chats, issues and errors count only what is still open, and **Resolved** lists the rest. Unread messages stay unread while a filter hides them. **Members** lists the people and their roles. A relationship has a short list for each company, the reader’s own first, and **Show all** opens the rest. Below 1,200 pixels it opens from **Details** in the chat header.
+- **The right panel** describes the open chat. **About** says what it is for, who can see it and links to its project. **Show** counts the messages and can limit the chat to issues, errors or suggestions. In project and relationship chats, issues and errors count only what is still open, and **Resolved** lists the rest. Unread messages stay unread while a filter hides them. **Members** lists the people and their roles. A relationship has a short list for each company, the reader’s own first, and **Show all** opens the rest. **Files and links** lists what was shared. Below 1,200 pixels it opens from **Details** in the chat header.
 - **New group** sits at the top of the left panel and opens in the message area with four options in a row. The chosen one expands below them. **Coworkers** creates a private group with at least two other people. Every member list has an **Everyone** box and a search for adding or excluding people. **Team** and **Project** show the details of an existing chat, with a button to open it in Messages, or create one. **Relationship** shows the relationships someone is in. Owners can also start one or answer an invitation there.
 - **Team and project chats** follow the same rules, with one chat for each team or project. Any member can create it and leave people out, but the creator, the lead and the company owner are always included. The purpose starts as the project’s description. With **Manage members** in the right panel, the lead, the company owner and chat admins can remove people or add them back. This is the only place to change members. Only the lead and the owner choose admins, who carry a shield badge next to their name.
 - **Relationship chats** show each sender’s company. A line in the chat says when a company joins or leaves. These lines are not unread and don’t count as messages. Section 03 explains who can do what.
@@ -107,6 +108,30 @@ C3E4 can talk to C2E1 in Cricket Fan App. That does not make C2E1 searchable as 
 - **Replies** quote the message they answer. The arrow beside a message starts one, and clicking a quote goes to the original. The person replied to is alerted like someone who is mentioned.
 - **Messages** support Normal, Issue, Error and Suggestion categories. Text is limited to 4,000 characters. The chat displays the latest 30 messages and offers earlier history.
 - **Unread badges** count incoming messages separately for each participant. The count survives a reload and clears when the latest message is visible. Other members keep their own counts.
+
+### Files, folders and links
+
+- **Sharing** starts with **Files** or **Folder** above the message box. Files and folders can also be dragged into the chat, and a screenshot can be pasted. They wait above the text and leave the computer only with Send. A message can have text, files or both.
+- **In the chat**, pictures show small. Other files and folders show their name, format and size. Links open in a new tab.
+- **Opening** something puts it in place of the messages until **Back to chat**. Pictures, PDFs, text and code are shown. Other formats, such as Word, can be downloaded. A folder lists its files and can be downloaded as one .zip.
+- **Files and links** in the right panel lists what was shared in this chat, newest first, or in **All my chats**. Its search finds names, formats such as `pdf`, people and files inside folders, and the address and message of a link. The buttons below it narrow the list to one format. **Show in chat** goes to the message.
+- **Access** follows the messages. Only the people in a chat can open what was shared there, and whoever is removed loses it.
+- **Deleting** is in the opened file or folder and can’t be undone. The chat then says who deleted it, without the name. Links are part of the text and can’t be deleted.
+
+| Whose files | Who can delete them |
+| --- | --- |
+| Their own | Everyone |
+| Someone else’s in a team or project chat | Its lead, its admins and the company owner |
+| Someone else’s in a relationship | Owners and admins, only what their own company shared |
+| Someone else’s in a chat between coworkers | Nobody |
+
+| Limits | |
+| --- | --- |
+| One file | 25 MB |
+| One message | 10 files and one folder |
+| One folder | 200 files and 100 MB |
+| Left out of a folder | Downloaded packages and version history, such as `node_modules`, `vendor` and `.git`, and `.env` files, because they hold passwords. The message box says what was left out. |
+| Refused | Programs and installers, such as .exe and .msi |
 
 ## 03 / Relationships
 
@@ -137,13 +162,13 @@ Every change is made in the panel beside the chat. The **Relationships** page gi
 ### Older messages
 
 - Companies invited at the start can read everything, even if they join a few days later.
-- A company added later reads from the moment it joins. Earlier messages stay hidden from it in the chat, in quotes and in all counts.
+- A company added later reads from the moment it joins. Earlier messages and files stay hidden from it in the chat, in quotes, in searches and in all counts.
 - **Share older messages** shows them to one company. One owner is enough, it covers the messages of every company, and it can’t be undone. A line in the chat says who shared them.
-- When a company leaves or is removed, its people lose access and what they wrote stays. If it is invited again, it starts like a new company.
+- When a company leaves or is removed, its people lose access and what they wrote and shared stays. If it is invited again, it starts like a new company.
 
 ### The ready-made example
 
-Cricket Fan App joins all four companies. Willow Labs started it with Harbor Sports and Summit Digital, and Cedar Media joined last. Each company linked its own project: Live Scores Widget, Fan Engagement App, Player Stats Export and Match Highlights.
+Cricket Fan App joins all four companies. Willow Labs started it with Harbor Sports and Summit Digital, and Cedar Media joined last. Each company linked its own project: Live Scores Widget, Fan Engagement App, Player Stats Export and Match Highlights. The chat has a picture, a PDF, a Word file, a folder with code and two links.
 
 ## 04 / Run the demo on Windows
 
@@ -161,8 +186,9 @@ Open [Messages](http://localhost:3000/messages). The current laptop already has 
 ### First installation on another machine
 
 1. Install Node.js with npm and MySQL Server. The local setup used Node.js 26 and MySQL 8.4. Verify with `node -v` and `npm.cmd -v` in a new terminal.
-2. In MySQL Workbench, run [schema.sql](database/schema.sql), then [seed.sql](database/seed.sql) once against a fresh database. The schema creates `office_chat_v2`. The seed supplies fictional data. To preserve existing chats, restore a database backup instead of reseeding.
-3. Configure `server/.env` using the local database account. Replace both placeholders below and keep credentials private.
+2. In MySQL Workbench, run [schema.sql](database/schema.sql), then [seed.sql](database/seed.sql) once against a fresh database. The schema creates `office_chat_v2`. The seed supplies fictional data. To preserve existing chats, restore a backup of the database and the `storage` folder instead of reseeding.
+3. In the OfficeWorkspace folder, run `robocopy database\sample-files storage\sample /E`. These are the files shared in Cricket Fan App.
+4. Configure `server/.env` using the local database account. Replace both placeholders below and keep credentials private.
 
 ```dotenv
 PORT=4000
@@ -172,11 +198,13 @@ DB_PASSWORD=your_mysql_password
 DB_NAME=office_chat_v2
 ```
 
-4. Run `npm.cmd ci` once inside each of `server` and `client` to install from their lockfiles. Then follow Daily startup. Use `npm.cmd run build` inside client to check the frontend production build.
+5. Run `npm.cmd ci` once inside each of `server` and `client` to install from their lockfiles. Then follow Daily startup. Use `npm.cmd run build` inside client to check the frontend production build.
+
+Shared files are saved in the `storage` folder beside `client` and `server`. To keep them somewhere else, set `STORAGE_DIR` in `server/.env`. A full backup needs both the database and this folder.
 
 ### Upgrading an older demo
 
-The current schema and seed include all twelve updates. Do not replay migrations after a fresh installation. For an older database, back it up, inspect its existing tables and apply only missing, applicable migrations in order.
+The current schema and seed include all fourteen updates. Do not replay migrations after a fresh installation. For an older database, back it up, inspect its existing tables and apply only missing, applicable migrations in order.
 
 | Migration in database/migrations | Purpose |
 | --- | --- |
@@ -192,6 +220,8 @@ The current schema and seed include all twelve updates. Do not replay migrations
 | [010_owner_titles.sql](database/migrations/010_owner_titles.sql) | Demo data only. Gives every company owner the job title CEO. Assumes the seeded IDs. |
 | [011_relationships.sql](database/migrations/011_relationships.sql) | Turns each group of two companies into a relationship that any number can join, and lets older messages be hidden from a newer company. Answer or cancel open invitations first, because only active groups are moved. |
 | [012_demo_four_companies.sql](database/migrations/012_demo_four_companies.sql) | Demo data only. Adds Cedar Media and Cricket Fan App, a relationship of all four companies. Assumes the seeded IDs. |
+| [013_files_and_links.sql](database/migrations/013_files_and_links.sql) | Lets messages have files, folders and links. Links in earlier messages can be clicked, but aren’t listed in the right panel. |
+| [014_demo_files.sql](database/migrations/014_demo_files.sql) | Demo data only. Shares files and links in Cricket Fan App. Copy the sample files too, as in the installation above. Assumes the seeded IDs. |
 
 ## 05 / Architecture and data flow
 
@@ -203,12 +233,13 @@ The frontend uses Next.js, React and JavaScript. The Express server handles HTTP
 | --- | --- |
 | [client/app](client/app) | Home, Projects, Messages and Relationships routes, layout and shared styling |
 | [client/components/workspace](client/components/workspace) | Left panel, search, demo identity, Home, projects and the overview of relationships |
-| [client/components/messages](client/components/messages) | Live inbox, group and relationship forms, chat history, composer, filters and chat details |
-| [client/lib](client/lib) | API client, search timing, WebSocket connection and display helpers |
-| [server/src/routes](server/src/routes) | Member lookup, projects, conversations, relationships and membership changes |
-| [server/src/services](server/src/services) | Conversation access checks, messages, mentions and WebSocket delivery |
+| [client/components/messages](client/components/messages) | Live inbox, group and relationship forms, chat history, composer, shared files, filters and chat details |
+| [client/lib](client/lib) | API client, uploads, search timing, WebSocket connection and display helpers |
+| [server/src/routes](server/src/routes) | Member lookup, projects, conversations, files, relationships and membership changes |
+| [server/src/services](server/src/services) | Conversation access checks, messages, mentions, file storage and WebSocket delivery |
 | [server/src](server/src) | Server entry point, demo authentication middleware and MySQL connection pool |
-| [database](database) | Schema, seed data and upgrade scripts |
+| [database](database) | Schema, seed data, sample files and upgrade scripts |
+| `storage` | The shared files, under random names. Not in git. |
 
 ### What happens when C1E3 sends a message to C1E4?
 
@@ -220,9 +251,16 @@ The frontend uses Next.js, React and JavaScript. The Express server handles HTTP
 
 All chats use WebSockets for live messages and fetch missed messages over HTTP after reconnecting.
 
+### What happens when someone shares a file?
+
+1. **Upload it.** After Send, the browser uploads up to four files at a time. Express saves each one in `storage`, tells from its content whether it is a picture, a PDF or text, and returns an ID.
+2. **Send the message.** The message lists these IDs. Its text, files and links are saved in one transaction, so it never arrives without its files.
+3. **Open it.** Each request checks again whether this person can see the message. The content always goes out as plain data, and web pages and SVG pictures are shown as code, so nothing shared can run inside the app.
+4. **Clean up.** Every hour, the server deletes uploads that were not sent within a day.
+
 ## 06 / Database reference
 
-The current `office_chat_v2` schema has **23 tables**. It started with 21 tables based on the Office OS migrations. Two more hold the relationships.
+The current `office_chat_v2` schema has **25 tables**. It started with 21 tables based on the Office OS migrations. Two more hold the relationships, and two hold links and unsent files.
 
 ### Tables used by messaging
 
@@ -236,8 +274,11 @@ The current `office_chat_v2` schema has **23 tables**. It started with 21 tables
 | `conversation_participants` | Who may read and send, admins of a relationship, and each member’s last read and last hidden message ID |
 | `messages` | Sender, conversation, body, category, body type, timestamps, the message it replies to, and who resolved it and when |
 | `message_mentions` | Who is mentioned in a message |
+| `message_attachments` | The files in a message: name, folder, size, format, place in `storage`, and who deleted it and when |
+| `message_links` | The links in a message |
+| `message_uploads` | Files that are uploaded but not sent yet |
 
-Other tables model users, sessions, passwords, teams, shifts, employee timings and attachments. Some exist for schema alignment only, such as `company_relationships` from Office OS.
+Other tables model users, sessions, passwords, teams, shifts and employee timings. Some exist for schema alignment only, such as `company_relationships` from Office OS.
 
 ### Codes and compatibility
 
@@ -278,8 +319,14 @@ The browser calls `/api` on port 3000. Next.js forwards it to Express on port 40
 | GET /conversations/:id | Return the purpose, linked project, members with roles and message counts by kind. |
 | POST /conversations/direct | Pass memberId. Returns 200 for an existing chat or 201 for a new one. |
 | POST /conversations/group | Pass name, purpose and memberIds for at least two coworkers. |
-| GET /conversations/:id/messages | Fetch chronological history. Use limit from 1 to 100 and either before or after for pagination. Pass kind to get one message type. Issues and errors leave out resolved ones, which kind=resolved returns. Each message lists its mentions and quotes the one it replies to. Lines that nobody wrote have the kind note. |
-| POST /conversations/:id/messages | Send body with an optional kind and replyTo, the ID of a message in the same chat. Accepted kinds are normal, issue, error and suggestion. |
+| GET /conversations/:id/messages | Fetch chronological history. Use limit from 1 to 100 and either before or after for pagination. Pass kind to get one message type. Issues and errors leave out resolved ones, which kind=resolved returns. Each message lists its mentions, files and links, and quotes the one it replies to. Lines that nobody wrote have the kind note. |
+| POST /conversations/:id/messages | Send body with an optional kind and replyTo, the ID of a message in the same chat. Accepted kinds are normal, issue, error and suggestion. Pass files to share uploads, each with upload, its ID, and name. A file from a folder also has folder, the path it was in. The body can then be empty. |
+| POST /conversations/:id/files | Upload one file as the body of the request and return its ID. |
+| GET /conversations/:id/files/:fileId | Return the content of one file. |
+| POST /conversations/:id/files/delete | Pass messageId and fileId, or only messageId for the whole folder. |
+| GET /conversations/:id/messages/:messageId/files | List the files in a message and whether the caller may delete them. |
+| GET /conversations/:id/messages/:messageId/folder.zip | Return its folder as one .zip. |
+| GET /files | List what was shared, newest first, and count each format. Pass conversation for one chat, q to search, format for one kind, such as .pdf, images, folders or links, and limit from 1 to 200. |
 | POST /conversations/:id/resolved | Pass messageId and resolved. For issues and errors in project and relationship chats. |
 | POST /conversations/:id/read | Pass messageId. Read progress can only advance within this conversation. |
 | GET /projects or /projects/:id | List accessible projects or fetch one project and its permitted chats. |
@@ -301,7 +348,7 @@ Every open tab connects to `ws://localhost:4000/ws/messaging` and sends its tick
 
 - `direct.created`, `group.created` and `group.changed` refresh the inbox.
 - `direct.message`, `group.message` and `project_team.message` update the thread and preview.
-- `message.changed` updates a message in place, for example when it is resolved.
+- `message.changed` updates a message in place, for example when it is resolved or a file is deleted.
 - `invitation.changed` tells the owners in a relationship about an invitation or any other change to it.
 - `conversation.read` synchronizes the same employee’s read position across tabs.
 
@@ -316,7 +363,8 @@ These are results from development sessions using local browsers, HTTP requests 
 | Concurrent direct chat creation | Twelve simultaneous requests for the same pair returned one conversation. |
 | Company and project permissions | Nonparticipants could not open or send to protected chats. Someone in a relationship chat did not receive access to a linked private project. |
 | Relationship rights | Every action was tried as each kind of owner, admin, employee and outsider. Two owners acting at the same moment left one consistent result. |
-| Older messages | A company that joined later could not reach them through history, quotes, counts, replies or live events until an owner shared them. |
+| Older messages | A company that joined later could not reach them through history, quotes, counts, replies or live events until an owner shared them. The same was true for older files, also by search and by direct address. |
+| Files | Every action was tried as the sender, a lead, an admin, an owner, another company and an outsider. Files up to 25 MB and a folder of 200 files came back byte for byte. |
 | Unread badges | Counts survived a reload, cleared across the reader’s tabs and stayed independent for other employees. Scrolling up and a simulated hidden tab preserved counts. |
 
 ### Historical performance measurements
@@ -335,9 +383,12 @@ An earlier local benchmark compared WebSocket delivery against three-second HTTP
 - **Port already in use.** Check the running app before launching another instance. Stop a previous development server in its terminal with Ctrl+C if needed.
 - **The page loads but chats fail.** Check MySQL on port 3306, the server environment file, the database name and which migrations have already run.
 - **A chat or control is missing.** Verify the selected user, company, owner flag and chat membership. A company’s people only see a relationship once their owner has joined it.
+- **A file is missing on the server.** The database was copied without the `storage` folder. Copy that too.
 
 ### Before public deployment
 
 Replace the demo selector and trusted member header with verified Office OS sessions. Enforce session expiry for sockets and test isolation across companies. The current ticket and connection maps live in one Express process. Multiple instances need shared delivery and ticket coordination.
 
-Private file uploads, editing, typing indicators, presence, message-body search and sender-facing read receipts remain future work. The current badge tells the reader how many messages are unread.
+Shared files are in a local folder and are not checked for viruses. Move them to the private storage of Office OS, and add that check before other companies use it.
+
+Editing, file versions, typing indicators, presence, message-body search and sender-facing read receipts remain future work. The current badge tells the reader how many messages are unread.

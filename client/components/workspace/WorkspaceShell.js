@@ -44,6 +44,13 @@ const DEMO_MEMBERS = [
 
 const DEMO_KEY = 'office-chat-v2-demo-member';
 
+// A file that is dropped beside a chat would make the browser leave the app and show it. A chat takes its own drops.
+function ignoreDrop(event) {
+  if (event.defaultPrevented || !event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'none';
+}
+
 export default function WorkspaceShell({ children }) {
   const [memberId, setMemberId] = useState(null);
 
@@ -105,7 +112,7 @@ export default function WorkspaceShell({ children }) {
   return (
     <DemoMemberContext.Provider value={memberId}>
     <InboxContext.Provider value={{ ...inbox, query, setQuery, creating, setCreating, searchRef, go, findCoworker }}>
-    <div className="workspace" onKeyDown={event => {
+    <div className="workspace" onDragOver={ignoreDrop} onDrop={ignoreDrop} onKeyDown={event => {
       if (event.key === 'Escape') setDrawer(false);
     }}>
       <div className="workspace-brand">

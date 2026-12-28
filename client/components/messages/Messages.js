@@ -1,9 +1,10 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useContext, useEffectEvent, useLayoutEffect } from 'react';
+import { useContext, useEffectEvent, useLayoutEffect, useState } from 'react';
 import { InboxContext } from '@/lib/api';
 import ChatWindow from './ChatWindow';
+import { NO_SEARCH } from './SharedFiles';
 import styles from './messages.module.css';
 
 // The open chat. The chats themselves are listed in the left panel.
@@ -11,12 +12,19 @@ export default function Messages() {
   const activeId = useSearchParams().get('conversation');
   const { conversations, loading, error, lookUp, go, findCoworker } = useContext(InboxContext);
   const active = conversations.find(({ id }) => id === activeId);
+  // A search for files in one chat ends there. One in all chats goes on when a result opens another chat.
+  const [search, setSearch] = useState(NO_SEARCH);
+  const [searchedIn, setSearchedIn] = useState(activeId);
+  if (searchedIn !== activeId) {
+    setSearchedIn(activeId);
+    if (!search.everywhere) setSearch(NO_SEARCH);
+  }
 
   // A link can be newer than the inbox, so look once more before calling the chat unavailable.
   const lookUpUnknown = useEffectEvent(() => { if (activeId && !active && !loading) lookUp(); });
   useLayoutEffect(() => { lookUpUnknown(); }, [activeId]);
 
-  if (active) return <ChatWindow key={active.id} conversation={active} />;
+  if (active) return <ChatWindow key={active.id} conversation={active} search={search} onSearch={setSearch} />;
 
   return (
     <div className={styles.shell}>

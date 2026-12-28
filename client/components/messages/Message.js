@@ -3,7 +3,9 @@
 import { useContext } from 'react';
 import { DemoMemberContext } from '@/lib/api';
 import { avatarColor, clockTime, initials } from '@/lib/format';
+import { linkAddress, splitLinks } from '@/lib/links';
 import { isForMe, namesFor, splitMentions } from '@/lib/mentions';
+import Attachments from './Attachments';
 import { IconReply } from './icons';
 import { KINDS } from './kinds';
 import Resolution from './Resolution';
@@ -17,7 +19,7 @@ const TAG_CLASS = {
 };
 
 // Colours the people and companies that were mentioned, and more strongly what mentions this person.
-function Body({ text, mentions, shared, me }) {
+function Mentions({ text, mentions, shared, me }) {
   const mine = mentions.find(({ id }) => id === me);
   const meansMe = mine ? namesFor(mine, shared).map((name) => name.toLowerCase()) : [];
   return splitMentions(text, mentions.flatMap((person) => namesFor(person, shared))).map((part, i) => (
@@ -25,6 +27,14 @@ function Body({ text, mentions, shared, me }) {
       <span key={i} className={`${styles.mention} ${meansMe.includes(part.slice(1).toLowerCase()) ? styles.mentionMe : ''}`}>
         {part}
       </span>
+    )
+  ));
+}
+
+function Body({ text, links, ...mentions }) {
+  return splitLinks(text, links).map((part, i) => (
+    i % 2 === 0 ? <Mentions key={i} text={part} {...mentions} /> : (
+      <a key={i} className={styles.link} href={linkAddress(part)} target="_blank" rel="noopener noreferrer">{part}</a>
     )
   ));
 }
@@ -53,10 +63,12 @@ function Note({ message: { id, body, created_at }, children }) {
 }
 
 // `markerRef` goes on the last message, to tell when it has been on screen.
-export default function Message({ message, shared, canResolve, markerRef, onReply, onOpenQuote, onResolve }) {
+export default function Message({
+  chatId, message, shared, canResolve, markerRef, onReply, onOpenQuote, onOpenFile, onResolve,
+}) {
   const me = useContext(DemoMemberContext);
   const {
-    id, mine, kind, body, mentions, reply_to, sender_id, sender_name, sender_company, created_at, resolved_at,
+    id, mine, kind, body, links, mentions, reply_to, sender_id, sender_name, sender_company, created_at, resolved_at,
   } = message;
   const tagClass = resolved_at ? styles.tagSettled : TAG_CLASS[kind];
   const tone = (mine && styles.bubbleMine) || (isForMe(message, me) && styles.bubbleForMe) || '';
@@ -82,7 +94,8 @@ export default function Message({ message, shared, canResolve, markerRef, onRepl
         </div>
         <div className={`${styles.bubble} ${tone}`}>
           {reply_to && <Quote original={reply_to} me={me} onOpen={onOpenQuote} />}
-          <Body text={body} mentions={mentions} shared={shared} me={me} />
+          {body && <div><Body text={body} links={links} mentions={mentions} shared={shared} me={me} /></div>}
+          <Attachments chatId={chatId} message={message} onOpen={onOpenFile} />
           {marker}
         </div>
       </div>

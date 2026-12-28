@@ -3,9 +3,8 @@
 import Link from 'next/link';
 import { useContext, useEffect, useState } from 'react';
 import { DemoMemberContext, InboxContext, OwnerContext, useApi } from '@/lib/api';
+import { chatPath } from '@/lib/paths';
 import { describeRoster, useRosters } from '../messages/RosterMembers';
-
-const chatPath = (id) => `/messages?conversation=${encodeURIComponent(id)}`;
 
 // The project's own chat, or a way to start it. Nothing for someone who is only in a relationship it belongs to.
 function ProjectChat({ projectId }) {

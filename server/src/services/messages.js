@@ -1,3 +1,4 @@
+import { findLinks } from './links.js';
 import { publishMessagingEvent } from './messaging-events.js';
 
 export const KINDS = ['normal', 'issue', 'error', 'suggestion'];
@@ -5,6 +6,30 @@ export const KINDS = ['normal', 'issue', 'error', 'suggestion'];
 // and can't be replied to.
 export const NOTE = 5;
 const QUOTE_LENGTH = 200; // How much of the original a reply shows.
+
+// What a reply quotes: the start of the text or, without any, the names of the files and the folder.
+const QUOTE = `IF(original.body <> '', LEFT(original.body, ${QUOTE_LENGTH}), COALESCE(
+              (SELECT LEFT(GROUP_CONCAT(DISTINCT COALESCE(SUBSTRING_INDEX(f.folder, '/', 1), f.file_name)
+                 ORDER BY f.folder IS NOT NULL, f.id SEPARATOR ', '), ${QUOTE_LENGTH})
+               FROM message_attachments f WHERE f.message_id = original.id AND f.deleted_at IS NULL),
+              'Deleted file'))`;
+
+// Single files one by one, and a folder as a summary. A deleted one only tells who deleted it.
+const FILES = `(SELECT JSON_ARRAYAGG(JSON_OBJECT(
+               'id', CAST(f.id AS CHAR), 'name', IF(f.deleted_at IS NULL, f.file_name, NULL), 'type', f.mime_type,
+               'size', f.size_bytes, 'deleted_by', IF(f.deleted_at IS NULL, NULL, COALESCE(deleter.name, 'a former member'))))
+             FROM message_attachments f
+             LEFT JOIN company_members deleter ON deleter.id = f.deleted_by
+             WHERE f.message_id = m.id AND f.folder IS NULL)`;
+const FOLDER = `(SELECT JSON_OBJECT(
+               'name', SUBSTRING_INDEX(MIN(IF(f.deleted_at IS NULL, f.folder, NULL)), '/', 1),
+               'files', SUM(f.deleted_at IS NULL), 'size', SUM(IF(f.deleted_at IS NULL, f.size_bytes, 0)),
+               'deleted_by', IF(SUM(f.deleted_at IS NULL) > 0, NULL, SUBSTRING_INDEX(GROUP_CONCAT(
+                 COALESCE(deleter.name, 'a former member') ORDER BY f.deleted_at DESC, f.id DESC SEPARATOR '\\n'), '\\n', 1)))
+             FROM message_attachments f
+             LEFT JOIN company_members deleter ON deleter.id = f.deleted_by
+             WHERE f.message_id = m.id AND f.folder IS NOT NULL
+             HAVING COUNT(*) > 0)`;
 
 // What is read of a message `m`. It needs the tables in MESSAGE_NAMES.
 // STRAIGHT_JOIN starts from a message's own mentions. Otherwise MySQL can go through every employee for each message.
@@ -18,8 +43,9 @@ export const MESSAGE_FIELDS = `m.id, m.sender_member_id AS sender_id, COALESCE(s
              WHERE mention.message_id = m.id) AS mentions,
             IF(original.id IS NULL, NULL, JSON_OBJECT(
               'id', CAST(original.id AS CHAR), 'sender_id', CAST(original.sender_member_id AS CHAR),
-              'sender_name', COALESCE(original_sender.name, 'Former member'), 'body', LEFT(original.body, ${QUOTE_LENGTH})
-            )) AS reply_to`;
+              'sender_name', COALESCE(original_sender.name, 'Former member'), 'body', ${QUOTE}
+            )) AS reply_to,
+            ${FILES} AS files, ${FOLDER} AS folder`;
 export const MESSAGE_NAMES = `LEFT JOIN company_members s ON s.id = m.sender_member_id
      LEFT JOIN companies sender_company ON sender_company.id = s.company_id
      LEFT JOIN company_members resolver ON resolver.id = m.resolved_by
@@ -37,11 +63,13 @@ export async function readMessage(db, id) {
 export const canSee = ({ hidden_to }, messageId) => BigInt(messageId) > BigInt(hidden_to);
 
 // A message as this person sees it. A quote of a hidden message only tells that there is one.
-export function presentMessage({ category, body_type, mentions, reply_to, ...message }, person) {
+export function presentMessage({ category, body_type, mentions, files, reply_to, ...message }, person) {
   return {
     ...message,
     kind: body_type === NOTE ? 'note' : KINDS[category - 1] ?? 'normal',
     mentions: mentions ?? [],
+    links: findLinks(message.body),
+    files: (files ?? []).sort((a, b) => a.id - b.id),
     reply_to: reply_to && !canSee(person, reply_to.id) ? { hidden: true } : reply_to,
     mine: message.sender_id === person.id,
   };

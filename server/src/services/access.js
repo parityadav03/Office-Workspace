@@ -1,4 +1,4 @@
-import { pool } from '../db.js';
+import { parseId, pool } from '../db.js';
 
 export async function canAccess(conversationId, memberId) {
   const [rows] = await pool.query(
@@ -8,4 +8,14 @@ export async function canAccess(conversationId, memberId) {
     [conversationId, memberId]
   );
   return rows.length > 0;
+}
+
+// For routes with a chat's :id. Someone outside the chat gets the same answer as for a chat that doesn't exist.
+export async function findChat(req, res, next, value) {
+  const id = parseId(value);
+  if (!id || !(await canAccess(id, req.member.id))) {
+    return res.status(404).json({ error: 'Conversation not found' });
+  }
+  req.conversationId = id;
+  next();
 }

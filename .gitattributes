@@ -1,0 +1,2 @@
+# The sample files stay exactly as they are, also on Windows.
+database/sample-files/** -text

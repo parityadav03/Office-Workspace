@@ -5,13 +5,15 @@ import { pool } from './db.js';
 import { auth } from './middleware/auth.js';
 import members from './routes/members.js';
 import conversations from './routes/conversations.js';
+import files from './routes/files.js';
 import relationships from './routes/relationships.js';
 import projects from './routes/projects.js';
 import teams from './routes/teams.js';
+import { clearOldUploads } from './services/files.js';
 import { attachMessagingEvents, createMessagingTicket } from './services/messaging-events.js';
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '1mb' })); // Enough to list a folder's files.
 
 app.use('/api', auth);
 app.get('/api/me', async (req, res) => {
@@ -35,6 +37,7 @@ app.post('/api/messaging/socket-ticket', (req, res) => {
 });
 app.use('/api/members', members);
 app.use('/api/conversations', conversations);
+app.use('/api', files);
 app.use('/api/projects', projects);
 app.use('/api/teams', teams);
 
@@ -49,3 +52,7 @@ attachMessagingEvents(server);
 server.listen(port, () => {
   console.log(`API running on http://localhost:${port}`);
 });
+
+const tidyUp = () => clearOldUploads().catch(console.error);
+tidyUp();
+setInterval(tidyUp, 60 * 60 * 1000).unref();

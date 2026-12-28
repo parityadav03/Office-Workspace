@@ -1,0 +1,23 @@
+.score-card {
+  max-width: 320px;
+  padding: 14px 16px;
+  border: 1px solid #dbe3ec;
+  border-radius: 12px;
+  font: 15px/1.5 system-ui, sans-serif;
+}
+
+.score-line {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0;
+}
+
+.score-status {
+  color: #66768c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.score-status[data-status='live'] {
+  color: #b91c1c;
+}

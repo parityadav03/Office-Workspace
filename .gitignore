@@ -3,6 +3,7 @@ node_modules/
 .env
 .env.*
 database/backups/
+storage/
 output/
 tmp/
 Office-Workspace-chat-*.md

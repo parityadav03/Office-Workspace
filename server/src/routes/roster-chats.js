@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { inTransaction, parseId, pool } from '../db.js';
+import { check, sendCheckErrors } from '../services/checks.js';
 import { GROUP, PROJECT_TEAM } from '../services/conversation-types.js';
 import { publishMessagingEvent } from '../services/messaging-events.js';
 import { activeParticipants, addMembers, groupDetails, GROUP_DETAILS_ERROR } from '../services/participants.js';
@@ -16,16 +17,6 @@ const KINDS = {
     lead: 'project leader', chatType: PROJECT_TEAM, summary: { type: 'project_team' },
   },
 };
-
-export function check(condition, message, status = 400) {
-  if (!condition) throw Object.assign(new Error(message), { status });
-}
-
-// Express tells error handlers apart by their four parameters.
-export function sendCheckErrors(err, req, res, next) {
-  if (err.status) return res.status(err.status).json({ error: err.message });
-  next(err);
-}
 
 // Someone outside the chat learns that it exists, but not its ID, details or, unless they manage it, who is in it.
 export function presentRoster({ chatId, chat, members, hiddenTo, ...roster }) {

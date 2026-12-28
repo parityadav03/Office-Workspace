@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useContext, useEffect, useState } from 'react';
 import { InboxContext, useApi } from '@/lib/api';
 import { avatarColor, initials } from '@/lib/format';
+import { chatPath } from '@/lib/paths';
 import { SECTIONS, sectionOf } from '@/lib/sections';
 import { useLiveData } from '@/lib/useLiveData';
 import { useMemberSearch } from '@/lib/useMemberSearch';
@@ -19,8 +20,6 @@ const PAGES = [
 ];
 
 const INVITATION_EVENTS = ['ready', 'invitation.changed'];
-
-const chatPath = (id) => `/messages?conversation=${encodeURIComponent(id)}`;
 
 function useOpenChatId() {
   const pathname = usePathname();

@@ -1,0 +1,23 @@
+{
+  "match": 2041,
+  "status": "live",
+  "ground": "Riverside Park",
+  "updated_at": "2026-12-27T14:32:08Z",
+  "batting": {
+    "team": "Lions",
+    "runs": 164,
+    "wickets": 3,
+    "overs": "18.2"
+  },
+  "bowling": {
+    "team": "Falcons",
+    "runs": 171,
+    "wickets": 8,
+    "overs": "20.0"
+  },
+  "players": [
+    { "id": 311, "name": "A. Mehta", "runs": 72, "balls": 48, "on_strike": true },
+    { "id": 327, "name": "J. Perera", "runs": 31, "balls": 19, "on_strike": false },
+    { "id": 418, "name": "T. Walsh", "overs": "3.2", "runs_given": 28, "wickets": 1 }
+  ]
+}

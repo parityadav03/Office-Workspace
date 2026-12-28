@@ -4,9 +4,11 @@ import { useContext, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { DemoMemberContext } from '@/lib/api';
 import { byCompany } from '@/lib/companies';
+import { readPaste, summaryOf } from '@/lib/files';
 import { avatarColor, initials } from '@/lib/format';
 import { EVERYONE, suggest, typedMention } from '@/lib/mentions';
-import { IconChevronDown, IconSend } from './icons';
+import { AttachedFiles, PickButton } from './Attachments';
+import { IconChevronDown, IconFolder, IconPaperclip, IconSend } from './icons';
 import { KINDS } from './kinds';
 import styles from './messages.module.css';
 
@@ -61,9 +63,11 @@ function mentionable(people, me, shared) {
   ];
 }
 
-// `replyTo` is the message being answered, if any. `onSend` rejects when the message couldn't be sent,
-// which keeps the text here.
-export default function Composer({ inputRef, people, shared, placeholder, replyTo, disabled, onCancelReply, onSend }) {
+// `replyTo` is the message being answered, if any, and `attachments` what goes with the new one, from useAttachments.
+// `onSend` rejects when the message couldn't be sent, which keeps the text here.
+export default function Composer({
+  inputRef, people, shared, placeholder, replyTo, attachments, disabled, onCancelReply, onSend,
+}) {
   const me = useContext(DemoMemberContext);
   const [text, setText] = useState('');
   const [caret, setCaret] = useState(0);
@@ -77,6 +81,7 @@ export default function Composer({ inputRef, people, shared, placeholder, replyT
   const suggestions = typed && typed.start !== closedAt
     ? suggest(mentionable(people, me, shared), typed.query) : [];
   const active = suggestions[Math.min(activeIndex, suggestions.length - 1)];
+  const empty = !text.trim() && !attachments.some;
 
   function change({ target }) {
     setText(target.value);
@@ -111,20 +116,26 @@ export default function Composer({ inputRef, people, shared, placeholder, replyT
     }
   }
 
+  function onPaste(event) {
+    const files = readPaste(event.clipboardData);
+    if (!files.length) return;
+    event.preventDefault();
+    attachments.addFiles(files);
+  }
+
   async function submit(event) {
     event.preventDefault();
-    const body = text.trim();
-    if (!body || disabled || sending) return;
+    if (empty || disabled || sending) return;
     setSending(true);
     setError('');
     try {
-      await onSend({ body, kind });
+      await onSend({ body: text.trim(), kind });
       setText('');
       setCaret(0);
       setClosedAt(null);
       setKind('normal');
     } catch (err) {
-      setError(err.message);
+      if (err.name !== 'AbortError') setError(err.message); // Cancelled by the person.
     } finally {
       setSending(false);
     }
@@ -137,7 +148,7 @@ export default function Composer({ inputRef, people, shared, placeholder, replyT
         <div className={styles.replyBar}>
           <div className={styles.quote}>
             <strong>Replying to {replyTo.mine ? 'yourself' : replyTo.sender_name}</strong>
-            <span>{replyTo.body}</span>
+            <span>{summaryOf(replyTo)}</span>
           </div>
           <button type="button" className={styles.toolBtn} title="Cancel reply" aria-label="Cancel reply"
             disabled={sending} onClick={onCancelReply}>×</button>
@@ -159,7 +170,10 @@ export default function Composer({ inputRef, people, shared, placeholder, replyT
           </select>
           <IconChevronDown size={14} />
         </label>
+        <PickButton label="Files" hint="Attach files" icon={IconPaperclip} disabled={sending} onPick={attachments.addFiles} />
+        <PickButton label="Folder" hint="Attach a folder" icon={IconFolder} folder disabled={sending} onPick={attachments.addFolder} />
       </div>
+      <AttachedFiles attachments={attachments} disabled={sending} />
       {active && <Suggestions options={suggestions} active={active} onPick={pick} />}
 
       <form className={styles.composerRow} onSubmit={submit}>
@@ -177,10 +191,11 @@ export default function Composer({ inputRef, people, shared, placeholder, replyT
           onSelect={({ target }) => setCaret(target.selectionStart === target.selectionEnd ? target.selectionStart : 0)}
           onBlur={() => setCaret(0)}
           onKeyDown={onKeyDown}
+          onPaste={onPaste}
           maxLength={4000}
           readOnly={sending}
         />
-        <button type="submit" className={styles.sendBtn} aria-label="Send" title="Send" disabled={disabled || sending || !text.trim()}>
+        <button type="submit" className={styles.sendBtn} aria-label="Send" title="Send" disabled={disabled || sending || empty}>
           <IconSend size={16} />
         </button>
       </form>

@@ -186,8 +186,10 @@ SET @fan_app = LAST_INSERT_ID();
 INSERT INTO messages (conversation_id, sender_member_id, body_type, body, created_at, updated_at) VALUES
     (@fan_app, 1, 1, 'Welcome! We bring the live scores, Harbor Sports builds the app and Summit Digital adds the player stats.', @started, @started),
     (@fan_app, NULL, 5, 'Harbor Sports joined', @started + INTERVAL 2 HOUR, @started + INTERVAL 2 HOUR),
-    (@fan_app, NULL, 5, 'Summit Digital joined', @started + INTERVAL 5 HOUR, @started + INTERVAL 5 HOUR),
-    (@fan_app, 9, 1, 'The first screens are ready. Live scores are at the top, polls and quizzes below.', @seed_time - INTERVAL 2 DAY, @seed_time - INTERVAL 2 DAY);
+    (@fan_app, NULL, 5, 'Summit Digital joined', @started + INTERVAL 5 HOUR, @started + INTERVAL 5 HOUR);
+INSERT INTO messages (conversation_id, sender_member_id, body, created_at, updated_at) VALUES
+    (@fan_app, 9, 'The first screens are ready. Live scores are at the top, polls and quizzes below.', @seed_time - INTERVAL 2 DAY, @seed_time - INTERVAL 2 DAY);
+SET @screens = LAST_INSERT_ID();
 INSERT INTO messages (conversation_id, sender_member_id, body, created_at, updated_at) VALUES
     (@fan_app, 16, '@Willow Labs, which format will the live scores have? We need it for the stats.', @seed_time - INTERVAL 26 HOUR, @seed_time - INTERVAL 26 HOUR);
 SET @question = LAST_INSERT_ID();
@@ -202,6 +204,39 @@ INSERT INTO messages (conversation_id, sender_member_id, body_type, body, create
 INSERT INTO messages (conversation_id, sender_member_id, body, created_at, updated_at) VALUES
     (@fan_app, 1, 'Great! @Cedar Media, can you show us the first clips on Friday?', @seed_time - INTERVAL 1 HOUR, @seed_time - INTERVAL 1 HOUR);
 SET @clips = LAST_INSERT_ID();
+
+-- Shared files and links. The files are in database/sample-files and belong in storage/sample.
+SET @guide = 'https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API',
+    @videos = 'https://nextjs.org/docs/app/guides/videos';
+INSERT INTO messages (conversation_id, sender_member_id, body, created_at, updated_at) VALUES
+    (@fan_app, 4, 'Here is the example with live scores, and a small widget that shows them.', @seed_time - INTERVAL 50 MINUTE, @seed_time - INTERVAL 50 MINUTE);
+SET @example = LAST_INSERT_ID();
+INSERT INTO messages (conversation_id, sender_member_id, body, created_at, updated_at) VALUES
+    (@fan_app, 9, 'The results of our first trial, and a plan for the launch.', @seed_time - INTERVAL 40 MINUTE, @seed_time - INTERVAL 40 MINUTE);
+SET @results = LAST_INSERT_ID();
+INSERT INTO messages (conversation_id, sender_member_id, body, created_at, updated_at) VALUES
+    (@fan_app, 16, CONCAT('This explains how the app can get every update without a reload: ', @guide), @seed_time - INTERVAL 30 MINUTE, @seed_time - INTERVAL 30 MINUTE);
+INSERT INTO message_links (conversation_id, message_id, url, created_at, updated_at) VALUES
+    (@fan_app, LAST_INSERT_ID(), @guide, @seed_time - INTERVAL 30 MINUTE, @seed_time - INTERVAL 30 MINUTE);
+INSERT INTO messages (conversation_id, sender_member_id, body, created_at, updated_at) VALUES
+    (@fan_app, 26, CONCAT('We will show our clips like this: ', @videos), @seed_time - INTERVAL 20 MINUTE, @seed_time - INTERVAL 20 MINUTE);
+INSERT INTO message_links (conversation_id, message_id, url, created_at, updated_at) VALUES
+    (@fan_app, LAST_INSERT_ID(), @videos, @seed_time - INTERVAL 20 MINUTE, @seed_time - INTERVAL 20 MINUTE);
+INSERT INTO message_attachments
+    (conversation_id, message_id, file_name, folder, file_path, mime_type, size_bytes, created_at, updated_at)
+SELECT m.conversation_id, m.id, f.file_name, f.folder, CONCAT('sample/', f.path), f.mime_type, f.size_bytes, m.created_at, m.created_at
+FROM messages m
+JOIN (
+    SELECT 0 AS place, @screens AS message_id, 'first-screens.png' AS file_name, NULL AS folder, 'first-screens.png' AS path,
+           'image/png' AS mime_type, 196005 AS size_bytes
+    UNION ALL SELECT 1, @example, 'README.md', 'live-scores-example', 'live-scores-example/README.md', 'text/plain', 565
+    UNION ALL SELECT 2, @example, 'live-scores.json', 'live-scores-example', 'live-scores-example/live-scores.json', 'text/plain', 578
+    UNION ALL SELECT 3, @example, 'widget.css', 'live-scores-example/src', 'live-scores-example/src/widget.css', 'text/plain', 368
+    UNION ALL SELECT 4, @example, 'widget.js', 'live-scores-example/src', 'live-scores-example/src/widget.js', 'text/plain', 1212
+    UNION ALL SELECT 5, @results, 'trial-results.pdf', NULL, 'trial-results.pdf', 'application/pdf', 47650
+    UNION ALL SELECT 6, @results, 'launch-plan.docx', NULL, 'launch-plan.docx', 'application/octet-stream', 2654
+) f ON f.message_id = m.id
+ORDER BY f.place;
 
 INSERT INTO relationship_companies
     (relationship_id, company_id, status, asked_by, project_id, hidden_to_message_id, joined_at, created_at, updated_at)

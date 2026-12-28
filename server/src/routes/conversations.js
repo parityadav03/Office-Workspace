@@ -1,7 +1,10 @@
 import { Router } from 'express';
 import { inTransaction, parseId, pool } from '../db.js';
-import { canAccess } from '../services/access.js';
+import { findChat } from '../services/access.js';
+import { check, sendCheckErrors } from '../services/checks.js';
 import { DIRECT, GROUP, PROJECT_TEAM } from '../services/conversation-types.js';
+import { attachFiles, checkFiles } from '../services/files.js';
+import { findLinks, linkAddress, withoutLinks } from '../services/links.js';
 import { findMentions } from '../services/mentions.js';
 import {
   canSee, deliverMessage, KINDS, MESSAGE_FIELDS, MESSAGE_NAMES, NOTE, presentMessage, readMessage,
@@ -25,14 +28,7 @@ function addParticipants(connection, conversationId, memberIds) {
   );
 }
 
-router.param('id', async (req, res, next, value) => {
-  const id = parseId(value);
-  if (!id || !(await canAccess(id, req.member.id))) {
-    return res.status(404).json({ error: 'Conversation not found' });
-  }
-  req.conversationId = id;
-  next();
-});
+router.param('id', findChat);
 
 // `first_alert_id` is the first unread message that mentions the caller or replies to one of their messages.
 // `older_hidden` tells that the caller's company joined later and can't see what came before.
@@ -349,13 +345,13 @@ router.get('/:id/messages', async (req, res) => {
 });
 
 // People in the chat are mentioned by an @ with their name or, in a relationship, their company's name, or all at once
-// by @Everyone. `replyTo` is the message being answered.
+// by @Everyone. `replyTo` is the message being answered. `files` lists what was uploaded for this message. The text is
+// optional then.
 router.post('/:id/messages', async (req, res) => {
-  const { body: rawBody, kind = 'normal', replyTo } = req.body ?? {};
+  const { body: rawBody, kind = 'normal', replyTo, files: rawFiles } = req.body ?? {};
   const body = typeof rawBody === 'string' ? rawBody.trim() : '';
-  if (!body || body.length > 4000) {
-    return res.status(400).json({ error: 'Message must be 1 to 4000 characters' });
-  }
+  const files = checkFiles(rawFiles);
+  check((body || files.length) && body.length <= 4000, 'Message must be 1 to 4000 characters');
   const category = KINDS.indexOf(kind) + 1;
   if (!category) return res.status(400).json({ error: 'Unknown message type' });
   const originalId = parseId(replyTo);
@@ -378,7 +374,7 @@ router.post('/:id/messages', async (req, res) => {
       );
       if (!original || !canSee(me, original.id)) return { error: 'Message not found' };
     }
-    const mentioned = findMentions(body, people, me.id);
+    const mentioned = findMentions(withoutLinks(body), people, me.id); // Many addresses have a name after an @.
     if (mentioned.length) {
       // Saving a mention locks the people in it. Lock them in ID order first, as opening a direct chat does,
       // so that the two can't block each other.
@@ -402,11 +398,23 @@ router.post('/:id/messages', async (req, res) => {
         [mentioned.map(({ id }) => [result.insertId, id, createdAt, createdAt])]
       );
     }
+    await attachFiles(connection, files, {
+      conversationId: req.conversationId, messageId: result.insertId, memberId: req.member.id, now: createdAt,
+    });
+    const links = findLinks(body);
+    if (links.length) {
+      await connection.query(
+        'INSERT INTO message_links (conversation_id, message_id, url, created_at, updated_at) VALUES ?',
+        [links.map((link) => [req.conversationId, result.insertId, linkAddress(link), createdAt, createdAt])]
+      );
+    }
     return { row: await readMessage(connection, result.insertId), me, people, type: conversation.type };
   });
   if (sent.error) return res.status(404).json({ error: sent.error });
   res.status(201).json(presentMessage(sent.row, sent.me));
   deliverMessage(sent.people, `${TYPES[sent.type]}.message`, req.conversationId, sent.row);
 });
+
+router.use(sendCheckErrors);
 
 export default router;

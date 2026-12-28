@@ -12,7 +12,7 @@ import styles from './messages.module.css';
 const people = (count) => (count === 1 ? 'Its owner loses' : `Its ${count} people lose`);
 
 // A button that asks once more, below it, before anything happens.
-function AskFirst({ label, name, question, confirm, busy, error, onConfirm }) {
+export function AskFirst({ label, name, question, confirm, busy, error, onConfirm }) {
   const [asking, setAsking] = useState(false);
   return (
     <>
@@ -107,14 +107,11 @@ function AddCompany({ relationship, onChange }) {
   );
 }
 
-// Below the members: companies that aren't in it yet and, for owners, adding one, leaving or closing.
+// Below the members: companies that aren't in it yet and, for owners, adding one.
 export default function RelationshipTools({ relationship, onChange }) {
-  const { go } = useContext(InboxContext);
-  const { save, ...state } = useSave();
   const [adding, setAdding] = useState(false);
-  const { id, companies, can_run, can_appoint: owner } = relationship;
+  const { companies, can_run, can_appoint: owner } = relationship;
   const waiting = companies.filter(({ status }) => status !== 'joined');
-  const end = (action) => () => save(`/relationships/${id}/${action}`, {}, () => go('/messages'));
 
   return (
     <>
@@ -134,18 +131,27 @@ export default function RelationshipTools({ relationship, onChange }) {
             + {can_run ? 'Invite a company' : 'Suggest a company'}
           </button>
           {adding && <AddCompany relationship={relationship} onChange={(next) => { setAdding(false); onChange(next); }} />}
-          <div className={styles.endActions}>
-            {can_run ? (
-              <AskFirst label="Close relationship" confirm="Close" {...state} onConfirm={end('close')}
-                question="Close it for every company? Nobody can open this chat any more." />
-            ) : (
-              <AskFirst label="Leave relationship" confirm="Leave" {...state} onConfirm={end('leave')}
-                question="Leave with all your people? You lose access to this chat, and the other companies carry on." />
-            )}
-          </div>
         </section>
       )}
     </>
+  );
+}
+
+// At the very end, for owners: closing the relationship, for the one who started it, or leaving it.
+export function EndRelationship({ relationship: { id, can_run } }) {
+  const { go } = useContext(InboxContext);
+  const { save, ...state } = useSave();
+  const end = (action) => () => save(`/relationships/${id}/${action}`, {}, () => go('/messages'));
+  return (
+    <section className={`${styles.infoSection} ${styles.endActions}`}>
+      {can_run ? (
+        <AskFirst label="Close relationship" confirm="Close" {...state} onConfirm={end('close')}
+          question="Close it for every company? Nobody can open this chat any more." />
+      ) : (
+        <AskFirst label="Leave relationship" confirm="Leave" {...state} onConfirm={end('leave')}
+          question="Leave with all your people? You lose access to this chat, and the other companies carry on." />
+      )}
+    </section>
   );
 }
 

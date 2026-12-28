@@ -127,6 +127,18 @@ export const IconPaperclip = (props) => (
   </Svg>
 );
 
+export const IconFolder = (props) => (
+  <Svg {...props}>
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+  </Svg>
+);
+
+export const IconChat = (props) => (
+  <Svg {...props}>
+    <path d="M21 14a2 2 0 0 1-2 2H8l-5 4V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </Svg>
+);
+
 export const IconSend = (props) => (
   <Svg {...props}>
     <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />

@@ -364,16 +364,55 @@ CREATE TABLE messages (
     FOREIGN KEY (reply_to_message_id) REFERENCES messages (id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+-- Files shared with a message. The files themselves are in the storage folder, beside client and server.
 CREATE TABLE message_attachments (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    -- The message's chat, so that its files can be found without reading all of its messages.
+    conversation_id BIGINT UNSIGNED NOT NULL,
     message_id BIGINT UNSIGNED NOT NULL,
     file_name VARCHAR(255) NOT NULL,
+    -- For a file from a shared folder, the folder it was in, such as "widget/src". Empty for a single file.
+    folder VARCHAR(1000) NULL,
+    -- Where it is in the storage folder.
+    file_path VARCHAR(255) NOT NULL,
+    -- What its content is: an image type, application/pdf, text/plain, or application/octet-stream for anything else.
+    mime_type VARCHAR(255) NOT NULL,
+    size_bytes BIGINT UNSIGNED NOT NULL,
+    -- When it was deleted, and by whom. The file itself is gone then.
+    deleted_at TIMESTAMP NULL,
+    deleted_by BIGINT UNSIGNED NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    FOREIGN KEY (message_id) REFERENCES messages (id) ON DELETE CASCADE,
+    INDEX (conversation_id, message_id),
+    FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE,
+    FOREIGN KEY (deleted_by) REFERENCES company_members (id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- The links in each message, so that they can be listed and searched like files.
+CREATE TABLE message_links (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    conversation_id BIGINT UNSIGNED NOT NULL,
+    message_id BIGINT UNSIGNED NOT NULL,
+    url VARCHAR(2048) NOT NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    INDEX (conversation_id, message_id),
+    FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE,
+    FOREIGN KEY (message_id) REFERENCES messages (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Files that are uploaded but not sent yet. The server deletes what is left after a day.
+CREATE TABLE message_uploads (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    member_id BIGINT UNSIGNED NOT NULL,
     file_path VARCHAR(255) NOT NULL,
     mime_type VARCHAR(255) NOT NULL,
     size_bytes BIGINT UNSIGNED NOT NULL,
     created_at TIMESTAMP NULL,
     updated_at TIMESTAMP NULL,
-    FOREIGN KEY (message_id) REFERENCES messages (id) ON DELETE CASCADE
+    INDEX (created_at),
+    FOREIGN KEY (member_id) REFERENCES company_members (id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE message_mentions (

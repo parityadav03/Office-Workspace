@@ -7,7 +7,7 @@ import { byCompany } from '@/lib/companies';
 import { avatarColor, initials } from '@/lib/format';
 import { sectionOf } from '@/lib/sections';
 import { IconBack, IconShield } from './icons';
-import RelationshipTools, { CompanyActions, EditDetails } from './RelationshipTools';
+import RelationshipTools, { CompanyActions, EditDetails, EndRelationship } from './RelationshipTools';
 import { MembersPanel, ROSTERS, useRosters } from './RosterMembers';
 import styles from './messages.module.css';
 
@@ -185,9 +185,9 @@ function Members({ section, members, roster, error, onChange }) {
   );
 }
 
-// Beside the chat: what it is, which messages to show and who is in it.
+// Beside the chat: what it is, which messages to show, who is in it and, as `children`, what is shared in it.
 // `details`, `error` and `reload` come from useDetails.
-export default function ChatDetails({ conversation, details, error, reload, show, onShow, onClose }) {
+export default function ChatDetails({ conversation, details, error, reload, show, onShow, onClose, children }) {
   const section = sectionOf(conversation);
   const { rosters, error: rosterError, replaceRoster } = useRosters(section);
   const roster = rosters?.find((item) => item.conversation_id === conversation.id);
@@ -216,6 +216,8 @@ export default function ChatDetails({ conversation, details, error, reload, show
         <Members section={section} members={details.members} roster={roster} error={rosterError} onChange={onChange} />
       )}
       {section === 'relationships' && roster && <RelationshipTools relationship={roster} onChange={onChange} />}
+      {(details || error) && children}
+      {roster?.can_appoint && section === 'relationships' && <EndRelationship relationship={roster} />}
     </aside>
   );
 }

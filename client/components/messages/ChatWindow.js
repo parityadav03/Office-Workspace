@@ -1,10 +1,16 @@
 'use client';
+import { useSearchParams } from 'next/navigation';
 import { Fragment, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { InboxContext, post, RETRY_DELAY_MS, useApi } from '@/lib/api';
 import { avatarColor, initials } from '@/lib/format';
+import { chatPath } from '@/lib/paths';
+import { useAttachments } from '@/lib/useAttachments';
 import ChatDetails, { describeFilter, useDetails } from './ChatDetails';
 import Composer from './Composer';
+import FileView from './FileView';
 import Message from './Message';
+import SharedFiles from './SharedFiles';
 import styles from './messages.module.css';
 
 const PAGE = 30;
@@ -71,9 +77,24 @@ function dayLabel(value) {
   return new Date(value).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
-export default function ChatWindow({ conversation }) {
+// The address can name a message to go to, or a file that came with it and is open in place of the chat.
+function useAddress() {
+  const params = useSearchParams();
+  const messageId = params.get('message');
+  const fileId = params.get('file');
+  if (!/^\d+$/.test(messageId)) return {};
+  return /^(\d+|all)$/.test(fileId) ? { file: { messageId, fileId } } : { goal: messageId };
+}
+
+// `search` is what the person looks for among the shared files. The page keeps it.
+export default function ChatWindow({ conversation, search, onSearch }) {
   const api = useApi();
-  const { messagingEvents } = useContext(InboxContext);
+  const { messagingEvents, go } = useContext(InboxContext);
+  const { goal, file } = useAddress();
+  const fileOpen = Boolean(file);
+  const [fromSearch] = useState(Boolean(goal || file)); // This chat was opened by something found in another one.
+  const attachments = useAttachments(conversation.id);
+  const [dropping, setDropping] = useState(false);
   const { details, error: detailsError, reload } = useDetails(conversation);
   const [{ messages, hasMore }, setHistory] = useState(EMPTY);
   const [replyTo, setReplyTo] = useState(null);
@@ -91,6 +112,7 @@ export default function ChatWindow({ conversation }) {
   const lastScroll = useRef(0);
   const passedAlert = useRef(null); // An alert this person has answered, so it no longer holds the list.
   const quoted = useRef(null); // The original of a quote to go to, once it is loaded.
+  const openedFrom = useRef(null); // What was clicked to open a file. It gets the keyboard back.
   const loadScope = useRef(null); // What is loaded for the current filter. Aborted when the filter changes.
   const { id, type, older_hidden: olderHidden } = conversation;
   const shared = conversation.relationship;
@@ -233,8 +255,8 @@ export default function ChatWindow({ conversation }) {
   }
   useLayoutEffect(goToQuoted, [messages]);
 
-  // A filter hides messages, so only the full list can mark them as read.
-  const hasUnread = conversation.unread_count > 0 && show === 'all';
+  // A filter hides messages and a file covers them, so only the full list can mark them as read.
+  const hasUnread = conversation.unread_count > 0 && show === 'all' && !fileOpen;
   const latest = conversation.last_message_id;
   useEffect(() => {
     const marker = readMarker.current;
@@ -322,6 +344,46 @@ export default function ChatWindow({ conversation }) {
     else if (show === 'all') loadOlder();
   }
 
+  const goTo = useEffectEvent((messageId) => {
+    window.history.replaceState(null, '', chatPath(id)); // Coming back to this address later shouldn't scroll again.
+    openQuote(messageId);
+  });
+  useEffect(() => { if (goal) goTo(goal); }, [goal]);
+
+  useEffect(() => {
+    if (!fileOpen) return;
+    return () => (openedFrom.current?.isConnected ? openedFrom : inputRef).current?.focus({ preventScroll: true });
+  }, [fileOpen]);
+
+  function openFile(chatId, messageId, fileId) {
+    openedFrom.current = document.activeElement;
+    setShowDetails(false);
+    go(chatPath(chatId, { message: messageId, file: fileId }));
+  }
+
+  function showInChat(chatId, messageId) {
+    if (chatId !== id || file) return go(chatPath(chatId, { message: messageId }));
+    flushSync(() => setShowDetails(false)); // The list has to be on screen to scroll it.
+    openQuote(messageId);
+  }
+
+  const canDrop = ({ dataTransfer }) => !fileOpen && dataTransfer.types.includes('Files');
+
+  function onDragOver(event) {
+    if (!canDrop(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    setDropping(true);
+  }
+
+  function onDrop(event) {
+    if (!canDrop(event)) return;
+    event.preventDefault();
+    setDropping(false);
+    attachments.drop(event.dataTransfer);
+    inputRef.current.focus();
+  }
+
   function startReply(message) {
     setReplyTo(message);
     inputRef.current.focus();
@@ -333,7 +395,15 @@ export default function ChatWindow({ conversation }) {
   }
 
   async function send(draft) {
-    const message = await api(`/conversations/${id}/messages`, post({ ...draft, replyTo: replyTo?.id }));
+    const files = await attachments.upload();
+    let message;
+    try {
+      message = await api(`/conversations/${id}/messages`, post({ ...draft, files, replyTo: replyTo?.id }));
+    } catch (err) {
+      attachments.forget(); // The next try uploads them again, in case the server doesn't have them any more.
+      throw err;
+    }
+    attachments.clear();
     setReplyTo((current) => (current === replyTo ? null : current));
     followLatest.current = true;
     passedAlert.current = alertId;
@@ -356,68 +426,83 @@ export default function ChatWindow({ conversation }) {
 
   return (
     <div className={styles.shell} data-details={showDetails}>
-      <section className={styles.main}>
-        <header className={styles.chatHeader}>
-          <span
-            className={`${styles.avatar} ${type === 'direct' ? styles.round : ''}`}
-            style={{ background: avatarColor(conversation.other_member_id ?? id) }}
-          >
-            {initials(conversation.name)}
-          </span>
-          <div className={styles.headerText}>
-            <div className={styles.chatTitle}>{conversation.name}</div>
-            <div className={styles.chatSub}>{subtitle}</div>
-          </div>
-          <button type="button" className={`${styles.ghostBtn} ${styles.detailsToggle}`} aria-expanded={showDetails}
-            aria-controls="chat-details" onClick={() => setShowDetails(true)}>Details</button>
-        </header>
+      <section className={styles.main} data-dropping={dropping} onDragOver={onDragOver} onDrop={onDrop}
+        onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDropping(false); }}>
+        <div className={styles.chat} inert={fileOpen}>
+          <header className={styles.chatHeader}>
+            <span
+              className={`${styles.avatar} ${type === 'direct' ? styles.round : ''}`}
+              style={{ background: avatarColor(conversation.other_member_id ?? id) }}
+            >
+              {initials(conversation.name)}
+            </span>
+            <div className={styles.headerText}>
+              <div className={styles.chatTitle}>{conversation.name}</div>
+              <div className={styles.chatSub}>{subtitle}</div>
+            </div>
+            <button type="button" className={`${styles.ghostBtn} ${styles.detailsToggle}`} aria-expanded={showDetails}
+              aria-controls="chat-details" onClick={() => setShowDetails(true)}>Details</button>
+          </header>
 
-        {show !== 'all' && (
-          <p className={styles.filterNote}>
-            Showing {filter.name} only
-            <button type="button" className={styles.linkBtn} onClick={() => filterBy('all')}>Show all messages</button>
-          </p>
-        )}
-
-        <div className={styles.messages} ref={listRef}
-          onScroll={onScroll}>
-          {loading && <p className={styles.emptyText} role="status">Loading messages…</p>}
-          {historyError && <p className={styles.errorText} role="alert">{historyError}</p>}
-          {refreshError && <p className={styles.errorText} role="alert">{refreshError}</p>}
-          {!loading && !historyError && !refreshError && !hasMore && messages.length === 0 && (
-            <p className={styles.emptyText}>{filter.none}</p>
-          )}
-          {olderHidden && !loading && !hasMore && (
-            <p className={styles.note}>
-              Messages from before your company joined are hidden. Another company’s owner can share them.
+          {show !== 'all' && (
+            <p className={styles.filterNote}>
+              Showing {filter.name} only
+              <button type="button" className={styles.linkBtn} onClick={() => filterBy('all')}>Show all messages</button>
             </p>
           )}
-          {hasMore && (
-            <button className={styles.linkBtn} onClick={loadOlder} disabled={loadingOlder}>
-              {loadingOlder ? 'Loading…' : 'Load earlier messages'}
-            </button>
-          )}
 
-          {messages.map((m, i) => {
-            const prev = messages[i - 1];
-            const startsNewDay = m.created_at && (!prev?.created_at || dayKey(prev.created_at) !== dayKey(m.created_at));
-            return (
-              <Fragment key={m.id}>
-                {startsNewDay && <div className={styles.dateDivider}>{dayLabel(m.created_at)}</div>}
-                <Message message={m} shared={shared} canResolve={canResolve}
-                  markerRef={m.id === lastId ? readMarker : null} onReply={() => startReply(m)}
-                  onOpenQuote={openQuote} onResolve={() => setResolved(m.id, !m.resolved_at)} />
-              </Fragment>
-            );
-          })}
+          <div className={styles.messages} ref={listRef}
+            onScroll={onScroll}>
+            {loading && <p className={styles.emptyText} role="status">Loading messages…</p>}
+            {historyError && <p className={styles.errorText} role="alert">{historyError}</p>}
+            {refreshError && <p className={styles.errorText} role="alert">{refreshError}</p>}
+            {!loading && !historyError && !refreshError && !hasMore && messages.length === 0 && (
+              <p className={styles.emptyText}>{filter.none}</p>
+            )}
+            {olderHidden && !loading && !hasMore && (
+              <p className={styles.note}>
+                Messages from before your company joined are hidden. Another company’s owner can share them.
+              </p>
+            )}
+            {hasMore && (
+              <button className={styles.linkBtn} onClick={loadOlder} disabled={loadingOlder}>
+                {loadingOlder ? 'Loading…' : 'Load earlier messages'}
+              </button>
+            )}
+
+            {messages.map((m, i) => {
+              const prev = messages[i - 1];
+              const startsNewDay = m.created_at && (!prev?.created_at || dayKey(prev.created_at) !== dayKey(m.created_at));
+              return (
+                <Fragment key={m.id}>
+                  {startsNewDay && <div className={styles.dateDivider}>{dayLabel(m.created_at)}</div>}
+                  <Message chatId={id} message={m} shared={shared} canResolve={canResolve}
+                    markerRef={m.id === lastId ? readMarker : null} onReply={() => startReply(m)}
+                    onOpenQuote={openQuote} onOpenFile={(fileId) => openFile(id, m.id, fileId)}
+                    onResolve={() => setResolved(m.id, !m.resolved_at)} />
+                </Fragment>
+              );
+            })}
+          </div>
+
+          <Composer inputRef={inputRef} people={details?.members ?? []} shared={shared} disabled={loading}
+            placeholder={type === 'direct' ? 'Write a message' : 'Write a message, or @ to mention someone'}
+            replyTo={replyTo} onCancelReply={() => setReplyTo(null)} attachments={attachments} onSend={send} />
         </div>
-
-        <Composer inputRef={inputRef} people={details?.members ?? []} shared={shared} disabled={loading}
-          placeholder={type === 'direct' ? 'Write a message' : 'Write a message, or @ to mention someone'}
-          replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} />
+        {file && (
+          <FileView key={file.messageId} chatId={id} shared={shared} {...file} onBack={() => go(chatPath(id))}
+            onOpen={(fileId) => go(chatPath(id, { message: file.messageId, file: fileId }))}
+            onShowInChat={() => showInChat(id, file.messageId)} />
+        )}
       </section>
-      <ChatDetails conversation={conversation} details={details} error={detailsError} reload={reload}
-        show={show} onShow={filterBy} onClose={() => setShowDetails(false)} />
+      <ChatDetails conversation={conversation} details={details} error={detailsError} reload={reload} show={show}
+        onShow={(next) => { if (file) go(chatPath(id)); filterBy(next); }} onClose={() => setShowDetails(false)}>
+        <SharedFiles chatId={id} search={search} onSearch={onSearch} scrollHere={fromSearch}
+          onOpen={({ kind, id: fileId, message_id, conversation_id }) => (
+            openFile(conversation_id, message_id, kind === 'folder' ? 'all' : fileId)
+          )}
+          onShowInChat={({ conversation_id, message_id }) => showInChat(conversation_id, message_id)} />
+      </ChatDetails>
     </div>
   );
 }
