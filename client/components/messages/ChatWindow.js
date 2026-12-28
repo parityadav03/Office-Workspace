@@ -10,7 +10,7 @@ import ChatDetails, { describeFilter, useDetails } from './ChatDetails';
 import Composer from './Composer';
 import FileView from './FileView';
 import Message from './Message';
-import SharedFiles from './SharedFiles';
+import SharedFiles, { useNewest } from './SharedFiles';
 import styles from './messages.module.css';
 
 const PAGE = 30;
@@ -96,6 +96,7 @@ export default function ChatWindow({ conversation, search, onSearch }) {
   const attachments = useAttachments(conversation.id);
   const [dropping, setDropping] = useState(false);
   const { details, error: detailsError, reload } = useDetails(conversation);
+  const newest = useNewest(conversation.id);
   const [{ messages, hasMore }, setHistory] = useState(EMPTY);
   const [replyTo, setReplyTo] = useState(null);
   const [sentId, setSentId] = useState(null); // Sending a message goes to the end, wherever the reader was.
@@ -495,9 +496,10 @@ export default function ChatWindow({ conversation, search, onSearch }) {
             onShowInChat={() => showInChat(id, file.messageId)} />
         )}
       </section>
-      <ChatDetails conversation={conversation} details={details} error={detailsError} reload={reload} show={show}
+      <ChatDetails conversation={conversation} details={details} error={detailsError} reload={reload} newest={newest}
+        show={show} startWithFiles={fromSearch}
         onShow={(next) => { if (file) go(chatPath(id)); filterBy(next); }} onClose={() => setShowDetails(false)}>
-        <SharedFiles chatId={id} search={search} onSearch={onSearch} scrollHere={fromSearch}
+        <SharedFiles chatId={id} newest={newest} search={search} onSearch={onSearch} scrollHere={fromSearch}
           onOpen={({ kind, id: fileId, message_id, conversation_id }) => (
             openFile(conversation_id, message_id, kind === 'folder' ? 'all' : fileId)
           )}

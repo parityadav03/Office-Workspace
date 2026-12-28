@@ -107,33 +107,30 @@ function AddCompany({ relationship, onChange }) {
   );
 }
 
-// Below the members: companies that aren't in it yet and, for owners, adding one.
-export default function RelationshipTools({ relationship, onChange }) {
-  const [adding, setAdding] = useState(false);
-  const { companies, can_run, can_appoint: owner } = relationship;
-  const waiting = companies.filter(({ status }) => status !== 'joined');
-
+// Above the members: the `companies` that aren't in it yet.
+export function Waiting({ relationship, companies, onChange }) {
   return (
-    <>
-      {waiting.length > 0 && (
-        <section className={styles.infoSection}>
-          <h3 className={styles.infoLabel}>Waiting</h3>
-          <ul className={styles.waitingList}>
-            {waiting.map((company) => (
-              <WaitingCompany key={company.id} relationship={relationship} company={company} onChange={onChange} />
-            ))}
-          </ul>
-        </section>
-      )}
-      {owner && (
-        <section className={styles.infoSection}>
-          <button type="button" className={styles.infoLink} aria-expanded={adding} onClick={() => setAdding(!adding)}>
-            + {can_run ? 'Invite a company' : 'Suggest a company'}
-          </button>
-          {adding && <AddCompany relationship={relationship} onChange={(next) => { setAdding(false); onChange(next); }} />}
-        </section>
-      )}
-    </>
+    <section className={styles.infoSection}>
+      <h4 className={styles.infoLabel}>Waiting</h4>
+      <ul className={styles.waitingList}>
+        {companies.map((company) => (
+          <WaitingCompany key={company.id} relationship={relationship} company={company} onChange={onChange} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// Below the members, for owners: adding a company.
+export function InviteCompany({ relationship, onChange }) {
+  const [adding, setAdding] = useState(false);
+  return (
+    <section className={styles.infoSection}>
+      <button type="button" className={styles.infoLink} aria-expanded={adding} onClick={() => setAdding(!adding)}>
+        + {relationship.can_run ? 'Invite a company' : 'Suggest a company'}
+      </button>
+      {adding && <AddCompany relationship={relationship} onChange={(next) => { setAdding(false); onChange(next); }} />}
+    </section>
   );
 }
 

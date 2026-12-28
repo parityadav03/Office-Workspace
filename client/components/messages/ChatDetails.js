@@ -1,18 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DemoMemberContext, InboxContext, useApi } from '@/lib/api';
 import { byCompany } from '@/lib/companies';
+import { extensionOf } from '@/lib/files';
 import { avatarColor, initials } from '@/lib/format';
 import { sectionOf } from '@/lib/sections';
-import { IconBack, IconShield } from './icons';
-import RelationshipTools, { CompanyActions, EditDetails, EndRelationship } from './RelationshipTools';
+import { FileSign } from './Attachments';
+import { IconBack, IconChevronDown, IconPaperclip, IconShield, IconUsers } from './icons';
+import { CompanyActions, EditDetails, EndRelationship, InviteCompany, Waiting } from './RelationshipTools';
 import { MembersPanel, ROSTERS, useRosters } from './RosterMembers';
 import styles from './messages.module.css';
 
 const FIRST_MEMBERS = 4;
 const FIRST_PER_COMPANY = 3;
+const HINTS = 3; // Faces or file signs on a button
+const ROOM = 300; // What a button spreads shows at least this much of itself.
 
 const shortDate = (date) => new Date(date).toLocaleDateString([], { day: 'numeric', month: 'short' });
 
@@ -99,6 +103,12 @@ function About({ conversation, section, details, roster, onChange }) {
   );
 }
 
+const Face = ({ member: { id, name } }) => (
+  <span className={`${styles.avatar} ${styles.round}`} style={{ background: avatarColor(id) }} aria-hidden="true">
+    {initials(name)}
+  </span>
+);
+
 function Member({ member, section }) {
   const me = useContext(DemoMemberContext);
   const { id, name, position, is_owner, is_leader, is_admin } = member;
@@ -109,9 +119,7 @@ function Member({ member, section }) {
   ].filter(Boolean).join(' · ') || 'Member';
   return (
     <li className={styles.memberRow}>
-      <span className={`${styles.avatar} ${styles.round}`} style={{ background: avatarColor(id) }} aria-hidden="true">
-        {initials(name)}
-      </span>
+      <Face member={member} />
       <span className={styles.memberText}>
         <span className={styles.memberName}>{id === me ? 'You' : name}</span>
         {is_admin && !is_leader && !is_owner && <span className={styles.adminBadge}><IconShield size={11} />Admin</span>}
@@ -154,17 +162,13 @@ function People({ name, people, section, panel, note, children }) {
   );
 }
 
-// In a relationship each company has its own list, the reader's company first.
-function Members({ section, members, roster, error, onChange }) {
-  const me = useContext(DemoMemberContext);
+// Each of the `groups` has its own list.
+function Members({ section, groups, roster, error, onChange }) {
   const [managing, setManaging] = useState(false);
   const editing = managing && roster?.can_manage;
-  const groups = section === 'relationships'
-    ? byCompany(members, members.find(({ id }) => id === me).company_id) : [{ people: members }];
 
   return (
-    <section className={styles.infoSection}>
-      <h3 className={styles.infoLabel}>Members · {members.length}</h3>
+    <section className={styles.infoSection} aria-label="Members">
       {error && !roster && <p className={styles.errorText} role="alert">{error}</p>}
       {groups.map(({ id, name, people }, i) => {
         const company = roster?.companies?.find((item) => item.id === id);
@@ -185,13 +189,61 @@ function Members({ section, members, roster, error, onChange }) {
   );
 }
 
-// Beside the chat: what it is, which messages to show, who is in it and, as `children`, what is shared in it.
-// `details`, `error` and `reload` come from useDetails.
-export default function ChatDetails({ conversation, details, error, reload, show, onShow, onClose, children }) {
+// Spreads more about the chat below it. `hints` show some of what is inside, `count` how much there is,
+// and `note` what waits there.
+function PanelButton({ title, icon, count, hints, note, open, ...button }) {
+  return (
+    <h3>
+      <button type="button" className={styles.panelButton} aria-expanded={open} {...button}>
+        <span className={styles.panelButtonTop}>
+          <span className={styles.panelIcon}>{icon}</span>
+          <span>{count}</span>
+          <IconChevronDown size={20} />
+        </span>
+        <strong>{title}</strong>
+        <span className={styles.hints} aria-hidden="true">
+          {hints}
+          {count > hints.length && `+${count - hints.length}`}
+          {count === 0 && 'Nothing yet'}
+        </span>
+        {note && <small>{note}</small>}
+      </button>
+    </h3>
+  );
+}
+
+// Beside the chat: what it is, which messages to show and two buttons, for who is in it and, as `children`, what is
+// shared in it. `details`, `error` and `reload` come from useDetails, `newest` from useNewest.
+export default function ChatDetails({
+  conversation, details, error, reload, newest, show, startWithFiles, onShow, onClose, children,
+}) {
+  const me = useContext(DemoMemberContext);
   const section = sectionOf(conversation);
   const { rosters, error: rosterError, replaceRoster } = useRosters(section);
   const roster = rosters?.find((item) => item.conversation_id === conversation.id);
   const onChange = (next) => { replaceRoster(next); reload(); };
+  const [opened, setOpened] = useState(startWithFiles ? 'files' : null);
+  const box = useRef(null);
+  const toggle = (name) => setOpened(opened === name ? null : name);
+
+  // Begins at the start of what was opened, with enough of it in view. Only the panel moves.
+  useLayoutEffect(() => {
+    if (!opened) return;
+    const { parentElement: panel, offsetTop: start, firstElementChild: buttons } = box.current;
+    const lowest = start + buttons.offsetHeight + ROOM - panel.clientHeight;
+    panel.scrollTo({ top: Math.min(Math.max(panel.scrollTop, lowest), start) });
+  }, [opened]);
+
+  const members = details?.members ?? [];
+  const relationship = section === 'relationships' ? roster : null;
+  const waiting = relationship?.companies.filter(({ status }) => status !== 'joined') ?? [];
+  // In a relationship each company has its own list, the reader's company first.
+  const groups = section === 'relationships'
+    ? byCompany(members, members.find(({ id }) => id === me)?.company_id) : [{ people: members }];
+  const faces = groups.flatMap(({ people }) => people).slice(0, HINTS).map((member) => <Face key={member.id} member={member} />);
+  // One sign for each format among the newest.
+  const formats = new Map(newest.data?.items.map((item) => [item.kind === 'file' ? extensionOf(item.name) : item.kind, item]));
+  const signs = [...formats].slice(0, HINTS).map(([key, { kind, name }]) => <FileSign key={key} kind={kind} name={name} />);
   // Resolved joins the list once there is something to show.
   const filters = FILTERS.filter(({ key }) => key !== 'resolved' || show === key || details?.counts.resolved > 0);
 
@@ -212,12 +264,27 @@ export default function ChatDetails({ conversation, details, error, reload, show
         ))}
       </section>
       {error && <p className={styles.errorText} role="alert">{error}</p>}
-      {details && (
-        <Members section={section} members={details.members} roster={roster} error={rosterError} onChange={onChange} />
-      )}
-      {section === 'relationships' && roster && <RelationshipTools relationship={roster} onChange={onChange} />}
-      {(details || error) && children}
-      {roster?.can_appoint && section === 'relationships' && <EndRelationship relationship={roster} />}
+      <div ref={box}>
+        <div className={styles.panelButtons}>
+          <PanelButton title="Members" icon={<IconUsers size={16} />} count={details?.members.length} hints={faces}
+            note={waiting.length > 0 && `${waiting.length} waiting`} disabled={!details}
+            open={opened === 'members'} onClick={() => toggle('members')} />
+          <PanelButton title="Files and links" icon={<IconPaperclip size={16} />} count={newest.data?.total} hints={signs}
+            open={opened === 'files'} onClick={() => toggle('files')} />
+        </div>
+        {opened && (
+          <div key={opened} className={styles.spread}>
+            {opened === 'files' ? children : (
+              <>
+                {waiting.length > 0 && <Waiting relationship={relationship} companies={waiting} onChange={onChange} />}
+                <Members section={section} groups={groups} roster={roster} error={rosterError} onChange={onChange} />
+                {relationship?.can_appoint && <InviteCompany relationship={relationship} onChange={onChange} />}
+                {relationship?.can_appoint && <EndRelationship relationship={relationship} />}
+              </>
+            )}
+          </div>
+        )}
+      </div>
     </aside>
   );
 }

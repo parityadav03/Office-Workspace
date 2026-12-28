@@ -22,6 +22,15 @@ export const NO_SEARCH = { text: '', format: null, everywhere: false };
 
 const shortDate = (date) => new Date(date).toLocaleDateString([], { day: 'numeric', month: 'short' });
 
+// Most messages share nothing, so they are no reason to load files again. Without a chat, all chats count.
+const concerns = (chatId) => ({ conversationId, message }) => (
+  (!conversationId || !chatId || conversationId === chatId)
+  && (!message || message.files.length > 0 || Boolean(message.folder) || message.links.length > 0)
+);
+
+// The newest things shared in a chat. The button that opens the list hints at them, and the list begins with them.
+export const useNewest = (chatId) => useLiveData(`/files?limit=${FIRST}&conversation=${chatId}`, EVENTS, concerns(chatId));
+
 // Waits until someone has stopped typing for a moment.
 function useSettled(value) {
   const [settled, setSettled] = useState(value);
@@ -67,7 +76,7 @@ function Item({ item, chat, onOpen, onShowInChat }) {
 
 // Everything shared in this chat, or in all of the person's chats, with its own search. `search` is kept by the page,
 // so that it is still there after a result opened another chat. `scrollHere` then keeps this in view.
-export default function SharedFiles({ chatId, search, scrollHere, onSearch, onOpen, onShowInChat }) {
+export default function SharedFiles({ chatId, newest, search, scrollHere, onSearch, onOpen, onShowInChat }) {
   const { conversations } = useContext(InboxContext);
   const section = useRef(null);
   const { text, format, everywhere } = search;
@@ -79,16 +88,14 @@ export default function SharedFiles({ chatId, search, scrollHere, onSearch, onOp
   if (!everywhere) query.set('conversation', chatId);
   if (q) query.set('q', q);
   if (format) query.set('format', format);
-  // Most messages share nothing, so they are no reason to load this again.
-  const { data, error } = useLiveData(`/files?${query}`, EVENTS, ({ conversationId, message }) => (
-    (!conversationId || everywhere || conversationId === chatId)
-    && (!message || message.files.length > 0 || Boolean(message.folder) || message.links.length > 0)
-  ));
+  const more = everywhere || q || format || limit > FIRST;
+  const found = useLiveData(more ? `/files?${query}` : null, EVENTS, concerns(everywhere ? null : chatId));
+  const { data, error } = more ? found : newest;
   // What was found stays until the next search has its answer.
   const [shown, setShown] = useState(null);
   if (data && data !== shown) setShown(data);
   const loaded = Boolean(shown); // The list makes the panel longer, so only then can this get to its top.
-  useLayoutEffect(() => { if (scrollHere) section.current.scrollIntoView(); }, [scrollHere, loaded]);
+  useLayoutEffect(() => { if (scrollHere) section.current.scrollIntoView({ behavior: 'instant' }); }, [scrollHere, loaded]);
 
   function change(next) {
     setLimit(FIRST);
@@ -103,7 +110,6 @@ export default function SharedFiles({ chatId, search, scrollHere, onSearch, onOp
 
   return (
     <section ref={section} className={styles.infoSection} aria-label="Files and links" aria-busy={!data && !error}>
-      <h3 className={styles.infoLabel}>Files and links</h3>
       <div className={styles.scope} role="group" aria-label="Where to look">
         <button type="button" aria-pressed={!everywhere} onClick={() => change({ everywhere: false })}>This chat</button>
         <button type="button" aria-pressed={everywhere} onClick={() => change({ everywhere: true })}>All my chats</button>
