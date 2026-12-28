@@ -68,6 +68,7 @@ function Person({ member, lead, absent, children }) {
 
 // Who is in the chat, read-only without `onChange`. In a shared group each side changes only its own people,
 // and can add anyone from the company, so there is a search and only managers see who isn't in it.
+// The partner's people are left out while managing, because the panel beside the chat lists them itself.
 export function MembersPanel({ kind, roster, onChange }) {
   const api = useApi();
   const me = useContext(DemoMemberContext);
@@ -132,7 +133,7 @@ export function MembersPanel({ kind, roster, onChange }) {
         })}
       </ul>
       {!listed.length && <p className={styles.formHint}>No one matches “{query.trim()}”.</p>}
-      {partners && (
+      {partners && !onChange && (
         <>
           <h3 className={styles.partnerTitle}>{people(partners.length)} from {partner}</h3>
           <ul>{partners.map((member) => <Person key={member.id} member={member} />)}</ul>

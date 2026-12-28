@@ -714,6 +714,13 @@ button.quote:hover { background: rgb(15 27 45 / 9%); }
 .showRow[aria-pressed=true] { background: #f1f4f8; font-weight: 600; }
 .count { margin-left: auto; color: var(--muted); font-size: 12px; }
 
+/* In a shared group each company has its own short list */
+.company ~ .company { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.companyName {
+  display: flex; justify-content: space-between; gap: 12px; margin: 0 0 10px;
+  color: var(--ink); font-size: 13px; font-weight: 700; overflow-wrap: anywhere;
+}
+.companyName span { color: var(--muted); font-size: 12px; font-weight: 400; }
 .memberList { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .memberRow { display: flex; align-items: center; gap: 10px; }
 .memberText { min-width: 0; line-height: 1.35; }

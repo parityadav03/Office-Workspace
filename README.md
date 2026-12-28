@@ -20,7 +20,7 @@ The database has 25 members. C1E6 is inactive, so the selector shows 24. The fir
 
 ### Teams and projects
 
-The company owner is in every team and project, and in their chats. No team or project is led by its owner, so the two roles are easy to compare. Add the owner too when adding a team or project to the database.
+The company owner is in every team and project, and in their chats. No team or project is led by its owner, so the two roles are easy to compare. Every owner has the job title CEO. Job titles are only labels and give no rights. Add the owner too when adding a team or project to the database.
 
 | Team | Lead | Other members | Seeded chat |
 | --- | --- | --- | --- |
@@ -96,7 +96,7 @@ C3E4 can talk to C2E1 in Entity Sports Analysis. That does not make C2E1 searcha
 - **Home** welcomes anyone who has never sent a message with expandable boxes for Coworkers, Teams, Projects, Groups and Relationships. Owners see partner companies under Relationships. Employees see only the shared groups they belong to. The regular Home page appears after their first message.
 - **The left panel** is the only list of chats. Each chat sits in one section: **Coworkers** (one-to-one chats and groups), **Teams**, **Projects** or **Relationships**, newest first. A section can be closed and then shows its unread total. The title above the page explains the section of the open chat.
 - **Search** in the left panel filters accessible chat names and finds active coworkers by name or email after a 300 ms pause. The API excludes the caller and returns up to ten matches.
-- **The right panel** describes the open chat. **About** says what it is for, who can see it and links to its project. **Show** counts the messages and can limit the chat to issues, errors or suggestions. In project chats and shared groups, issues and errors count only what is still open, and **Resolved** lists the rest. Unread messages stay unread while a filter hides them. **Members** lists the people and their roles. Below 1,200 pixels it opens from **Details** in the chat header.
+- **The right panel** describes the open chat. **About** says what it is for, who can see it and links to its project. **Show** counts the messages and can limit the chat to issues, errors or suggestions. In project chats and shared groups, issues and errors count only what is still open, and **Resolved** lists the rest. Unread messages stay unread while a filter hides them. **Members** lists the people and their roles. A shared group has a short list for each company, the reader’s own first, and **Show all** opens the rest. Below 1,200 pixels it opens from **Details** in the chat header.
 - **New group** sits at the top of the left panel and opens in the message area with four options in a row. The chosen one expands below them. **Coworkers** creates a private group with at least two other people. Every member list has an **Everyone** box and a search for adding or excluding people. **Team** and **Project** show the details of an existing chat, with a button to open it in Messages, or create one. **Relationship** lists the groups shared with other companies. An owner starts one by inviting a connected company, and the other owner answers in the same list, choosing their own people. Employees see the shared groups they are in.
 - **Team and project chats** follow the same rules, with one chat for each team or project. Any member can create it and leave people out, but the creator, the lead and the company owner are always included. The purpose starts as the project’s description. With **Manage members** in the right panel, the lead, the company owner and chat admins can remove people or add them back. This is the only place to change members. Only the lead and the owner choose admins, who carry a shield badge next to their name.
 - **Shared groups** show each sender’s company. With **Manage members**, each company’s owner and the admins they choose change only their own people. Both owners are always included. Owners see a number beside **Manage relationships** while an invitation waits for their answer.
@@ -170,7 +170,7 @@ DB_NAME=office_chat_v2
 
 ### Upgrading an older demo
 
-The current schema and seed include all nine updates. Do not replay migrations after a fresh installation. For an older database, back it up, inspect its existing tables and apply only missing, applicable migrations in order.
+The current schema and seed include all ten updates. Do not replay migrations after a fresh installation. For an older database, back it up, inspect its existing tables and apply only missing, applicable migrations in order.
 
 | Migration in database/migrations | Purpose |
 | --- | --- |
@@ -183,6 +183,7 @@ The current schema and seed include all nine updates. Do not replay migrations a
 | [007_project_chats.sql](database/migrations/007_project_chats.sql) | Allows one internal chat per project and adds project admins. |
 | [008_resolved_messages.sql](database/migrations/008_resolved_messages.sql) | Records when an issue or error was resolved, and by whom. |
 | [009_shared_groups.sql](database/migrations/009_shared_groups.sql) | Adds a purpose and admins to shared groups, and puts each company’s owner in all of its shared groups. |
+| [010_owner_titles.sql](database/migrations/010_owner_titles.sql) | Demo data only. Gives every company owner the job title CEO. Assumes the seeded IDs. |
 
 ## 05 / Architecture and data flow
 

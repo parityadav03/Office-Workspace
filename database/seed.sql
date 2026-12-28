@@ -10,15 +10,16 @@ INSERT INTO companies (id, name, size, country, email, created_at, updated_at) V
     (3, 'Summit Digital', '1-10', 'India', 'office@summit.test', @seed_time, @seed_time);
 
 INSERT INTO positions (id, company_id, name, created_at, updated_at) VALUES
-    (1, 1, 'Project Lead', @seed_time, @seed_time),
+    (1, 1, 'CEO', @seed_time, @seed_time),
     (2, 1, 'Developer', @seed_time, @seed_time),
     (3, 1, 'Designer', @seed_time, @seed_time),
     (4, 2, 'Product Manager', @seed_time, @seed_time),
     (5, 2, 'Developer', @seed_time, @seed_time),
     (6, 2, 'Designer', @seed_time, @seed_time),
-    (7, 3, 'Project Lead', @seed_time, @seed_time),
+    (7, 3, 'CEO', @seed_time, @seed_time),
     (8, 3, 'Developer', @seed_time, @seed_time),
-    (9, 3, 'Designer', @seed_time, @seed_time);
+    (9, 3, 'Designer', @seed_time, @seed_time),
+    (10, 2, 'CEO', @seed_time, @seed_time);
 
 INSERT INTO company_members
     (id, company_id, name, email, member_code, position_id, is_owner, status, created_at, updated_at)
@@ -28,7 +29,7 @@ VALUES
     (3, 1, 'C1E3', 'asha@willow.test', 'WL003', 2, 0, 1, @seed_time, @seed_time),
     (4, 1, 'C1E4', 'nikhil@willow.test', 'WL004', 2, 0, 1, @seed_time, @seed_time),
     (5, 1, 'C1E5', 'tara@willow.test', 'WL005', 3, 0, 1, @seed_time, @seed_time),
-    (6, 2, 'C2E1', 'samira@harbor.test', 'HS001', 4, 1, 1, @seed_time, @seed_time),
+    (6, 2, 'C2E1', 'samira@harbor.test', 'HS001', 10, 1, 1, @seed_time, @seed_time),
     (7, 2, 'C2E2', 'kiran@harbor.test', 'HS002', 4, 0, 1, @seed_time, @seed_time),
     (8, 1, 'C1E6', 'ishan@willow.test', 'WL008', 2, 0, 0, @seed_time, @seed_time),
     (9, 2, 'C2E3', 'c2e3@harbor.test', 'HS003', 6, 0, 1, @seed_time, @seed_time),

@@ -10,6 +10,7 @@ import { MembersPanel, ROSTERS, useRosters } from './RosterMembers';
 import styles from './messages.module.css';
 
 const FIRST_MEMBERS = 4;
+const FIRST_PER_COMPANY = 3;
 
 const FILTERS = [
   { key: 'all', label: 'All messages' },
@@ -78,12 +79,11 @@ function About({ conversation, section, details }) {
 
 function Member({ member, section }) {
   const me = useContext(DemoMemberContext);
-  const { id, name, position, company, is_owner, is_leader, is_admin } = member;
+  const { id, name, position, is_owner, is_leader, is_admin } = member;
   const role = [
     position,
     is_leader && ROSTERS[section]?.lead,
     is_owner && 'Owner',
-    section === 'relationships' && company,
   ].filter(Boolean).join(' · ') || 'Member';
   return (
     <li className={styles.memberRow}>
@@ -99,38 +99,68 @@ function Member({ member, section }) {
   );
 }
 
+// The first few people, with a button for the rest. In a shared group they are from one `company`.
+// While members are managed, `panel` takes the place of the list. `manage` is the button for that.
+function People({ company, people, section, panel, manage }) {
+  const [all, setAll] = useState(false);
+  const first = company ? FIRST_PER_COMPANY : FIRST_MEMBERS;
+  const label = all ? 'Show fewer' : `Show all ${people.length}`;
+
+  return (
+    <div className={company && styles.company}>
+      {panel || (
+        <>
+          {company && <h4 className={styles.companyName}>{company}<span>{people.length}</span></h4>}
+          <ul className={styles.memberList}>
+            {(all ? people : people.slice(0, first)).map((member) => (
+              <Member key={member.id} member={member} section={section} />
+            ))}
+          </ul>
+        </>
+      )}
+      <div className={styles.infoActions}>
+        {!panel && people.length > first && (
+          <button type="button" className={styles.infoLink} aria-expanded={all}
+            aria-label={company && `${label} from ${company}`} onClick={() => setAll(!all)}>
+            {label}
+          </button>
+        )}
+        {manage}
+      </div>
+    </div>
+  );
+}
+
+// The people of each company in a shared group, the reader's own company first.
+function byCompany(members, me) {
+  const own = members.find(({ id }) => id === me)?.company;
+  const names = [...new Set(members.map(({ company }) => company))]
+    .sort((a, b) => (b === own) - (a === own) || a.localeCompare(b));
+  return names.map((company) => ({ company, people: members.filter((member) => member.company === company) }));
+}
+
 function Members({ conversation, section, members, reload }) {
+  const me = useContext(DemoMemberContext);
   const { rosters, error, replaceRoster } = useRosters(section);
   const roster = rosters?.find((item) => item.conversation_id === conversation.id);
-  const [all, setAll] = useState(false);
   const [managing, setManaging] = useState(false);
   const editing = managing && roster?.can_manage;
+  const [own, ...others] = section === 'relationships' ? byCompany(members, me) : [{ people: members }];
 
   return (
     <section className={styles.infoSection}>
       <h3 className={styles.infoLabel}>Members · {members.length}</h3>
-      {editing ? (
-        <MembersPanel kind={section} roster={roster} onChange={(next) => { replaceRoster(next); reload(); }} />
-      ) : (
-        <ul className={styles.memberList}>
-          {(all ? members : members.slice(0, FIRST_MEMBERS)).map((member) => (
-            <Member key={member.id} member={member} section={section} />
-          ))}
-        </ul>
-      )}
-      {error && !roster && <p className={styles.errorText} role="alert">{error}</p>}
-      <div className={styles.infoActions}>
-        {!editing && members.length > FIRST_MEMBERS && (
-          <button type="button" className={styles.infoLink} aria-expanded={all} onClick={() => setAll(!all)}>
-            {all ? 'Show fewer' : `Show all ${members.length}`}
-          </button>
+      <People {...own} section={section}
+        panel={editing && (
+          <MembersPanel kind={section} roster={roster} onChange={(next) => { replaceRoster(next); reload(); }} />
         )}
-        {roster?.can_manage && (
+        manage={roster?.can_manage && (
           <button type="button" className={styles.infoLink} aria-expanded={editing} onClick={() => setManaging(!editing)}>
             {editing ? 'Done' : 'Manage members'}
           </button>
-        )}
-      </div>
+        )} />
+      {error && !roster && <p className={styles.errorText} role="alert">{error}</p>}
+      {others.map((group) => <People key={group.company} {...group} section={section} />)}
     </section>
   );
 }
