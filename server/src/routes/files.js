@@ -1,14 +1,15 @@
 import { Router } from 'express';
-import { Readable } from 'node:stream';
+import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { inTransaction, parseId, pool } from '../db.js';
 import { canAccess, findChat } from '../services/access.js';
 import { check, sendCheckErrors } from '../services/checks.js';
 import { PROJECT_TEAM } from '../services/conversation-types.js';
-import { deleteFiles, saveUpload, STORAGE, zip } from '../services/files.js';
+import { clearUploads, openFile, openFolder, saveUpload } from '../services/files.js';
 import { textAround } from '../services/links.js';
 import { deliverMessage, presentMessage, readMessage } from '../services/messages.js';
 import { activePeople } from '../services/participants.js';
+import { report } from '../services/storage.js';
 
 // Files, folders and links shared in chats. They follow the rules of the message they came with: only people in the
 // chat can open them, and what is hidden from a company that joined later stays hidden here too.
@@ -16,23 +17,16 @@ const router = Router();
 router.param('id', findChat);
 
 const GONE = 'This file has been deleted.';
-const CANCELLED = ['ECONNRESET', 'ERR_STREAM_PREMATURE_CLOSE'];
 
 // Saves one file. It belongs to nobody's message until the uploader sends it with one.
 router.post('/conversations/:id/files', async (req, res) => {
-  let file;
+  const stopped = new AbortController();
+  res.on('close', () => stopped.abort());
   try {
-    file = await saveUpload(req);
+    res.status(201).json({ id: await saveUpload(req, { memberId: req.member.id, signal: stopped.signal }) });
   } catch (error) {
-    if (CANCELLED.includes(error.code)) return; // Nobody is waiting for a reply any more.
-    throw error;
+    if (!stopped.signal.aborted) throw error; // Otherwise nobody is waiting for a reply any more.
   }
-  const now = new Date();
-  const [{ insertId }] = await pool.query(
-    'INSERT INTO message_uploads (member_id, file_path, mime_type, size_bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-    [req.member.id, file.file_path, file.mime_type, file.size_bytes, now, now]
-  );
-  res.status(201).json({ id: String(insertId) });
 });
 
 // A message this person can see. In a team or project chat its lead, admins and owner may delete everyone's files.
@@ -78,16 +72,27 @@ router.get('/conversations/:id/messages/:messageId/files', async (req, res) => {
   res.json({ ...message, files: files.map(({ file_path, size, ...file }) => ({ ...file, size: Number(size) })) });
 });
 
+// Sends the content of a file. Once it has started, a failure can only end the connection. The browser then reports
+// that the download failed.
+async function sendContent(res, content) {
+  try {
+    await pipeline(content, res);
+  } catch (error) {
+    if (error.code !== 'ERR_STREAM_PREMATURE_CLOSE') report(error); // That one is a person who stopped it.
+  }
+}
+
 // The folder that came with a message.
 router.get('/conversations/:id/messages/:messageId/folder.zip', async (req, res) => {
   const message = await findMessage(pool, req, req.params.messageId);
   const files = (await filesOf(pool, message.id)).filter(({ folder }) => folder !== null);
   check(files.length, GONE, 404);
+  const content = await openFolder(files.map(({ name, folder, size, file_path }) => (
+    { name: `${folder}/${name}`, size: Number(size), file_path }
+  )), message.created_at);
   res.attachment(`${files[0].folder.split('/')[0]}.zip`);
   res.set('Cache-Control', 'no-store');
-  const parts = zip(files.map(({ name, folder, file_path }) => ({ name: `${folder}/${name}`, file_path })), message.created_at);
-  // Once it has started, a failure can only end the connection. The browser then reports a failed download.
-  await pipeline(Readable.from(parts), res).catch((error) => { if (!CANCELLED.includes(error.code)) console.error(error); });
+  await sendContent(res, content);
 });
 
 // The content of one file. It always goes out as plain data. The browser is never asked to run or show it as a page.
@@ -101,25 +106,24 @@ router.get('/conversations/:id/files/:fileId', async (req, res) => {
     [req.conversationId, req.member.id, parseId(req.params.fileId) ?? '0']
   );
   check(file, GONE, 404);
-  res.set({
-    'Content-Type': 'application/octet-stream',
-    'X-Content-Type-Options': 'nosniff',
-    // A browser may keep a copy, but has to ask each time whether this person can still have it.
-    'Cache-Control': 'private, no-cache',
-    Vary: 'x-member-id',
+  // A browser may keep a copy, but has to ask each time whether this person can still have it. If so, that is the whole
+  // answer: a file never changes, so its random name tells that the copy is right.
+  res.set({ 'Cache-Control': 'private, no-cache', Vary: 'x-member-id', ETag: `"${path.basename(file.file_path)}"` });
+  if (req.fresh) return res.status(304).end();
+  const { stream, size } = await openFile(file.file_path).catch((error) => {
+    res.removeHeader('ETag'); // What is sent now isn't the file.
+    throw error;
   });
-  res.download(file.file_path, file.file_name, { root: STORAGE }, (error) => {
-    if (!error || res.headersSent) return; // Sent, or the person stopped it halfway.
-    res.removeHeader('Content-Disposition');
-    res.status(404).type('json').json({ error: 'This file is missing on the server.' });
-  });
+  res.attachment(file.file_name);
+  res.set({ 'Content-Type': 'application/octet-stream', 'Content-Length': size, 'X-Content-Type-Options': 'nosniff' });
+  await sendContent(res, stream);
 });
 
 // Deletes one file of a message or, without a fileId, its folder. The message stays and says who did it.
 router.post('/conversations/:id/files/delete', async (req, res) => {
   const { messageId, fileId } = req.body ?? {};
   const one = fileId !== undefined;
-  const { paths, rows, people } = await inTransaction(async (db) => {
+  const { rows, people } = await inTransaction(async (db) => {
     // Lock the message first, so what is read next includes what someone else was just deleting.
     await db.query(
       'SELECT id FROM messages WHERE id = CAST(? AS UNSIGNED) AND conversation_id = CAST(? AS UNSIGNED) FOR UPDATE',
@@ -130,9 +134,16 @@ router.post('/conversations/:id/files/delete', async (req, res) => {
     const files = (await filesOf(db, message.id)).filter(({ id, folder }) => (one ? id === parseId(fileId) : folder !== null));
     check(files.length, GONE, 404);
     const now = new Date();
+    const ids = files.map(({ id }) => id);
     await db.query(
       'UPDATE message_attachments SET deleted_at = ?, deleted_by = CAST(? AS UNSIGNED), updated_at = ? WHERE id IN (?)',
-      [now, req.member.id, now, files.map(({ id }) => id)]
+      [now, req.member.id, now, ids]
+    );
+    // Without `created_at`, the clean-up deletes them.
+    await db.query(
+      `INSERT INTO message_uploads (member_id, file_path, mime_type, size_bytes)
+       SELECT CAST(? AS UNSIGNED), file_path, mime_type, size_bytes FROM message_attachments WHERE id IN (?)`,
+      [req.member.id, ids]
     );
     // A reply to a message without text quotes the names of its files.
     const [quotes] = await db.query(
@@ -142,15 +153,11 @@ router.post('/conversations/:id/files/delete', async (req, res) => {
     );
     const changed = [];
     for (const { id } of [message, ...quotes]) changed.push(await readMessage(db, id));
-    return {
-      paths: files.map(({ file_path }) => file_path),
-      rows: changed,
-      people: await activePeople(db, req.conversationId),
-    };
+    return { rows: changed, people: await activePeople(db, req.conversationId) };
   });
-  await deleteFiles(paths);
   res.json(presentMessage(rows[0], people.find(({ id }) => id === req.member.id)));
   for (const row of rows) deliverMessage(people, 'message.changed', req.conversationId, row);
+  clearUploads().catch(console.error); // Nobody can open the files any more, so nobody has to wait for this.
 });
 
 // Conditions for a search. `!` keeps % and _ in a word from being wildcards.

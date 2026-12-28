@@ -21,7 +21,11 @@ export async function request(memberId, path, options = {}) {
 
 // A file. The browser may keep a copy, but always asks the server whether this person can still have it.
 export async function requestFile(memberId, path, options = {}) {
-  return (await send(memberId, path, options)).blob();
+  try {
+    return await (await send(memberId, path, options)).blob();
+  } catch (error) {
+    throw error instanceof TypeError ? new Error('The connection broke off. Try again.') : error;
+  }
 }
 
 export const post = (body) => ({ method: 'POST', body: JSON.stringify(body) });

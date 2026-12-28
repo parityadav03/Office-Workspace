@@ -364,7 +364,7 @@ CREATE TABLE messages (
     FOREIGN KEY (reply_to_message_id) REFERENCES messages (id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
--- Files shared with a message. The files themselves are in the storage folder, beside client and server.
+-- Files shared with a message. The files themselves are in the storage folder or in the cloud. See the README.
 CREATE TABLE message_attachments (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     -- The message's chat, so that its files can be found without reading all of its messages.
@@ -373,12 +373,12 @@ CREATE TABLE message_attachments (
     file_name VARCHAR(255) NOT NULL,
     -- For a file from a shared folder, the folder it was in, such as "widget/src". Empty for a single file.
     folder VARCHAR(1000) NULL,
-    -- Where it is in the storage folder.
+    -- Its name there.
     file_path VARCHAR(255) NOT NULL,
     -- What its content is: an image type, application/pdf, text/plain, or application/octet-stream for anything else.
     mime_type VARCHAR(255) NOT NULL,
     size_bytes BIGINT UNSIGNED NOT NULL,
-    -- When it was deleted, and by whom. The file itself is gone then.
+    -- When it was deleted, and by whom. Nobody can open the file then.
     deleted_at TIMESTAMP NULL,
     deleted_by BIGINT UNSIGNED NULL,
     created_at TIMESTAMP NULL,
@@ -402,7 +402,8 @@ CREATE TABLE message_links (
     FOREIGN KEY (message_id) REFERENCES messages (id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- Files that are uploaded but not sent yet. The server deletes what is left after a day.
+-- Files that belong to no message: uploaded but not sent yet or, without created_at, deleted in a chat. The server
+-- deletes them, the first kind after a day.
 CREATE TABLE message_uploads (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     member_id BIGINT UNSIGNED NOT NULL,

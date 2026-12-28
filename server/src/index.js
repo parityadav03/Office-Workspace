@@ -9,8 +9,9 @@ import files from './routes/files.js';
 import relationships from './routes/relationships.js';
 import projects from './routes/projects.js';
 import teams from './routes/teams.js';
-import { clearOldUploads } from './services/files.js';
+import { clearUploads } from './services/files.js';
 import { attachMessagingEvents, createMessagingTicket } from './services/messaging-events.js';
+import { storage } from './services/storage.js';
 
 const app = express();
 app.use(express.json({ limit: '1mb' })); // Enough to list a folder's files.
@@ -53,6 +54,8 @@ server.listen(port, () => {
   console.log(`API running on http://localhost:${port}`);
 });
 
-const tidyUp = () => clearOldUploads().catch(console.error);
+storage.check().then(() => console.log(`Shared files are in ${storage.name}`), ({ message }) => console.error(message));
+
+const tidyUp = () => clearUploads().catch(console.error);
 tidyUp();
 setInterval(tidyUp, 60 * 60 * 1000).unref();

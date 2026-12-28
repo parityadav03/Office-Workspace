@@ -145,7 +145,7 @@ export function AttachedFiles({ attachments, disabled }) {
       {progress !== null && (
         <div className={styles.uploading}>
           <progress value={progress} aria-label="Sending files" />
-          <span>Sending {Math.floor(progress * 100)}%</span>
+          <span>{progress < 1 ? `Sending ${Math.floor(progress * 100)}%` : 'Saving…'}</span>
           <button type="button" className={styles.linkBtn} onClick={cancel}>Cancel</button>
         </div>
       )}

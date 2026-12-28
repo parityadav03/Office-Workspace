@@ -187,7 +187,7 @@ Open [Messages](http://localhost:3000/messages). The current laptop already has 
 
 1. Install Node.js with npm and MySQL Server. The local setup used Node.js 26 and MySQL 8.4. Verify with `node -v` and `npm.cmd -v` in a new terminal.
 2. In MySQL Workbench, run [schema.sql](database/schema.sql), then [seed.sql](database/seed.sql) once against a fresh database. The schema creates `office_chat_v2`. The seed supplies fictional data. To preserve existing chats, restore a backup of the database and the `storage` folder instead of reseeding.
-3. In the OfficeWorkspace folder, run `robocopy database\sample-files storage\sample /E`. These are the files shared in Cricket Fan App.
+3. In the OfficeWorkspace folder, run `robocopy database\sample-files storage\sample /E`. These are the files shared in Cricket Fan App. If files are kept in the cloud, follow the section below too.
 4. Configure `server/.env` using the local database account. Replace both placeholders below and keep credentials private.
 
 ```dotenv
@@ -200,7 +200,38 @@ DB_NAME=office_chat_v2
 
 5. Run `npm.cmd ci` once inside each of `server` and `client` to install from their lockfiles. Then follow Daily startup. Use `npm.cmd run build` inside client to check the frontend production build.
 
-Shared files are saved in the `storage` folder beside `client` and `server`. To keep them somewhere else, set `STORAGE_DIR` in `server/.env`. A full backup needs both the database and this folder.
+### Where shared files are kept
+
+Without further settings, shared files are saved in the `storage` folder beside `client` and `server`. To keep that folder somewhere else, set `STORAGE_DIR` in `server/.env`.
+
+To keep them in a private Backblaze B2 bucket instead, so that every computer and the public version can use the same files:
+
+1. **Prepare the bucket.** On its page in Backblaze, open **Lifecycle Settings**, choose **Keep prior versions for this number of days** and enter 30. Deleted files then stay there as hidden copies for 30 days.
+2. **Create a key.** Under **Application Keys**, add a key for this bucket only, with **Read and Write**. The master key doesn’t work.
+3. **Add the settings** to `server/.env` and restart the backend. Its terminal shows where files are kept, or what is wrong with the settings.
+
+```dotenv
+FILE_STORAGE=cloud
+B2_ENDPOINT=https://s3.your-region.backblazeb2.com
+B2_BUCKET=your_bucket
+B2_KEY_ID=your_key_id
+B2_APPLICATION_KEY=your_application_key
+```
+
+4. **Copy the files that are there already.** Run `npm.cmd run copy-files` inside `server`. It copies what is missing in the place that is in use from the other one, deletes nothing and can be run again.
+
+To go back, set `FILE_STORAGE=folder`, restart the backend and run the same command. Keep the other settings: deleting a file in the app then deletes both copies.
+
+**Bring back a deleted file.** This works for 30 days, and only on the Backblaze website. Find the file’s place with this query. Then open **Browse Files**, the bucket and the folders in `file_path`, click the number beside the file’s name to see its versions, and download the older one. Rename it and share it again.
+
+```sql
+SELECT file_name, file_path, deleted_at
+FROM office_chat_v2.message_attachments
+WHERE deleted_at IS NOT NULL
+ORDER BY deleted_at DESC;
+```
+
+A full backup needs both the database and the shared files. The database isn’t in the cloud.
 
 ### Upgrading an older demo
 
@@ -239,7 +270,7 @@ The frontend uses Next.js, React and JavaScript. The Express server handles HTTP
 | [server/src/services](server/src/services) | Conversation access checks, messages, mentions, file storage and WebSocket delivery |
 | [server/src](server/src) | Server entry point, demo authentication middleware and MySQL connection pool |
 | [database](database) | Schema, seed data, sample files and upgrade scripts |
-| `storage` | The shared files, under random names. Not in git. |
+| `storage` | The shared files, under random names, unless they are in the cloud. Not in git. |
 
 ### What happens when C1E3 sends a message to C1E4?
 
@@ -253,10 +284,10 @@ All chats use WebSockets for live messages and fetch missed messages over HTTP a
 
 ### What happens when someone shares a file?
 
-1. **Upload it.** After Send, the browser uploads up to four files at a time. Express saves each one in `storage`, tells from its content whether it is a picture, a PDF or text, and returns an ID.
+1. **Upload it.** After Send, the browser uploads up to four files at a time. Express saves each one in `storage` and tells from its content whether it is a picture, a PDF or text. If the cloud is used, it moves the file there. Then it returns an ID.
 2. **Send the message.** The message lists these IDs. Its text, files and links are saved in one transaction, so it never arrives without its files.
-3. **Open it.** Each request checks again whether this person can see the message. The content always goes out as plain data, and web pages and SVG pictures are shown as code, so nothing shared can run inside the app.
-4. **Clean up.** Every hour, the server deletes uploads that were not sent within a day.
+3. **Open it.** Each request checks again whether this person can see the message. Express then reads the file from the folder or the cloud. The bucket is private, and browsers never talk to it. The content always goes out as plain data, and web pages and SVG pictures are shown as code, so nothing shared can run inside the app.
+4. **Clean up.** A file that is deleted in a chat can’t be opened from that moment on, and the server deletes it right after. Every hour, it also deletes uploads that were not sent within a day, and tries again what couldn’t be deleted.
 
 ## 06 / Database reference
 
@@ -274,9 +305,9 @@ The current `office_chat_v2` schema has **25 tables**. It started with 21 tables
 | `conversation_participants` | Who may read and send, admins of a relationship, and each member’s last read and last hidden message ID |
 | `messages` | Sender, conversation, body, category, body type, timestamps, the message it replies to, and who resolved it and when |
 | `message_mentions` | Who is mentioned in a message |
-| `message_attachments` | The files in a message: name, folder, size, format, place in `storage`, and who deleted it and when |
+| `message_attachments` | The files in a message: name, folder, size, format, place in the folder or the bucket, and who deleted it and when |
 | `message_links` | The links in a message |
-| `message_uploads` | Files that are uploaded but not sent yet |
+| `message_uploads` | Files that belong to no message: uploaded but not sent yet, or deleted in a chat and about to be deleted from the storage |
 
 Other tables model users, sessions, passwords, teams, shifts and employee timings. Some exist for schema alignment only, such as `company_relationships` from Office OS.
 
@@ -365,6 +396,7 @@ These are results from development sessions using local browsers, HTTP requests 
 | Relationship rights | Every action was tried as each kind of owner, admin, employee and outsider. Two owners acting at the same moment left one consistent result. |
 | Older messages | A company that joined later could not reach them through history, quotes, counts, replies or live events until an owner shared them. The same was true for older files, also by search and by direct address. |
 | Files | Every action was tried as the sender, a lead, an admin, an owner, another company and an outsider. Files up to 25 MB and a folder of 200 files came back byte for byte. |
+| Files in the cloud | With a stand-in for Backblaze that was busy, slow, unreachable or cut connections, messages kept working, nothing got lost from the message box, and a deleted file could never be opened again. |
 | Unread badges | Counts survived a reload, cleared across the reader’s tabs and stayed independent for other employees. Scrolling up and a simulated hidden tab preserved counts. |
 
 ### Historical performance measurements
@@ -383,12 +415,13 @@ An earlier local benchmark compared WebSocket delivery against three-second HTTP
 - **Port already in use.** Check the running app before launching another instance. Stop a previous development server in its terminal with Ctrl+C if needed.
 - **The page loads but chats fail.** Check MySQL on port 3306, the server environment file, the database name and which migrations have already run.
 - **A chat or control is missing.** Verify the selected user, company, owner flag and chat membership. A company’s people only see a relationship once their owner has joined it.
-- **A file is missing on the server.** The database was copied without the `storage` folder. Copy that too.
+- **A file is missing on the server.** The database was copied without the `storage` folder, or `FILE_STORAGE` was changed. Run `npm.cmd run copy-files` inside server.
+- **Files can’t be saved or opened right now.** Backblaze can’t be reached or doesn’t accept the key. The backend terminal shows the reason. Messages work in the meantime.
 
 ### Before public deployment
 
 Replace the demo selector and trusted member header with verified Office OS sessions. Enforce session expiry for sockets and test isolation across companies. The current ticket and connection maps live in one Express process. Multiple instances need shared delivery and ticket coordination.
 
-Shared files are in a local folder and are not checked for viruses. Move them to the private storage of Office OS, and add that check before other companies use it.
+Shared files are not checked for viruses. Add that check before other companies use it. Also tell people that deleted files are kept in the cloud for 30 days, and check whether the bucket’s region suits every company, because a Backblaze account can’t change its region later.
 
 Editing, file versions, typing indicators, presence, message-body search and sender-facing read receipts remain future work. The current badge tells the reader how many messages are unread.
