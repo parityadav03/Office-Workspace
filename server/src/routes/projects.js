@@ -15,22 +15,18 @@ async function visibleProjects(memberId, companyId, projectId) {
      LEFT JOIN project_members project_member
        ON project_member.project_id = p.id AND project_member.company_member_id = CAST(? AS UNSIGNED)
      LEFT JOIN (
-       SELECT c.id, COALESCE(link.project_id, c.project_id) AS project_id, c.type, c.name
+       SELECT c.id, COALESCE(side.project_id, c.project_id) AS project_id, c.type, c.name
        FROM conversation_participants participant
        JOIN conversations c ON c.id = participant.conversation_id
-       LEFT JOIN (
-         SELECT conversation_id, source_project_id AS project_id FROM project_collaborations WHERE status='active'
-         UNION ALL
-         SELECT conversation_id, target_project_id FROM project_collaborations WHERE status='active'
-       ) link ON link.conversation_id=c.id
-       JOIN projects local_project ON local_project.id=COALESCE(link.project_id,c.project_id)
+       LEFT JOIN relationship_companies side ON side.relationship_id = c.relationship_id
+         AND side.company_id = CAST(? AS UNSIGNED) AND side.status = 'joined'
        WHERE participant.member_id = CAST(? AS UNSIGNED)
-         AND (c.type=? OR (link.project_id IS NOT NULL AND local_project.company_id=?))
+         AND (c.type = ? OR side.project_id IS NOT NULL)
      ) chat ON chat.project_id = p.id
      WHERE (project_member.id IS NOT NULL OR chat.id IS NOT NULL)
        ${projectId ? 'AND p.id = CAST(? AS UNSIGNED)' : ''}
      ORDER BY p.name, p.id, chat.type, chat.id`,
-    [memberId, memberId, PROJECT_TEAM, companyId, ...(projectId ? [projectId] : [])]
+    [memberId, companyId, memberId, PROJECT_TEAM, ...(projectId ? [projectId] : [])]
   );
 
   const projects = new Map();

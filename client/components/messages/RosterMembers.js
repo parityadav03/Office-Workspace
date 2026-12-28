@@ -1,12 +1,13 @@
 'use client';
 
 import { useContext, useState } from 'react';
-import { DemoMemberContext, post, useApi } from '@/lib/api';
+import { DemoMemberContext } from '@/lib/api';
 import { useLiveData } from '@/lib/useLiveData';
+import { useSave } from '@/lib/useSave';
 import { IconShield } from './icons';
 import styles from './messages.module.css';
 
-// Teams and projects have one chat each, and two companies can share several groups.
+// Teams, projects and relationships have one chat each.
 // A roster here is any of these: a chat together with the people who can be in it.
 export const ROSTERS = {
   teams: {
@@ -17,12 +18,12 @@ export const ROSTERS = {
     path: '/projects', noun: 'project', lead: 'Project leader', none: 'You’re not on a project yet.',
     purpose: (name) => `Discussion for ${name}.`,
   },
-  relationships: { path: '/shared-groups' },
+  relationships: { path: '/relationships' },
 };
 const ROSTER_EVENTS = ['ready', 'group.created', 'group.changed', 'invitation.changed'];
 
-const joined = (roster) => roster.members.filter((member) => member.in_chat).length;
-export const inChat = (roster) => joined(roster) + (roster.partners?.length ?? 0);
+// How many of these people are in the chat. In a relationship they are only the reader's own.
+export const inChat = ({ members }) => members.filter((member) => member.in_chat).length;
 
 // What can be done with a team or project, and whether anything can.
 export function describeRoster(roster, noun) {
@@ -38,16 +39,6 @@ export function useRosters(kind) {
   const { data, error, update, reload } = useLiveData(ROSTERS[kind] ? `${ROSTERS[kind].path}/chats` : null, ROSTER_EVENTS);
   const replaceRoster = (next) => update((list) => list.map((item) => (item.id === next.id ? next : item)));
   return { rosters: data, error, replaceRoster, reload };
-}
-
-const people = (count) => `${count} ${count === 1 ? 'person' : 'people'}`;
-
-function heading(roster, noun, canManage) {
-  const { members, partners, company } = roster;
-  if (!partners) return `${joined(roster)} of ${members.length} ${noun} members in chat`;
-  return canManage
-    ? `${joined(roster)} of ${people(members.length)} from ${company} in chat`
-    : `${people(joined(roster))} from ${company}`;
 }
 
 function Person({ member, lead, absent, children }) {
@@ -66,42 +57,26 @@ function Person({ member, lead, absent, children }) {
   );
 }
 
-// Who is in the chat, read-only without `onChange`. In a shared group each side changes only its own people,
-// and can add anyone from the company, so there is a search and only managers see who isn't in it.
-// The partner's people are left out while managing, because the panel beside the chat lists them itself.
+// Who is in the chat, read-only without `onChange`. In a relationship each company changes only its own people,
+// and can add anyone from the company, so there is a search and no smallest number.
 export function MembersPanel({ kind, roster, onChange }) {
-  const api = useApi();
   const me = useContext(DemoMemberContext);
   const [query, setQuery] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const { save, busy, error } = useSave();
   const { path, noun, lead } = ROSTERS[kind];
-  const { partners, partner } = roster;
+  const { members } = roster;
+  const shared = kind === 'relationships';
   const canManage = Boolean(onChange) && roster.can_manage;
   const canAppoint = Boolean(onChange) && roster.can_appoint;
   const text = query.trim().toLowerCase();
-  const listed = roster.members.filter((member) => (
-    (!partners || canManage || member.in_chat) &&
-    [member.name, member.position].some((value) => value?.toLowerCase().includes(text))
-  ));
-
-  async function save(action, body) {
-    setBusy(true);
-    setError('');
-    try {
-      onChange(await api(`${path}/${roster.id}/${action}`, post(body)));
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const listed = members.filter(({ name, position }) => [name, position].some((value) => value?.toLowerCase().includes(text)));
+  const change = (action, body) => save(`${path}/${roster.id}/${action}`, body, onChange);
 
   return (
     <aside className={styles.membersPanel} id="roster-members" aria-label={`Members of ${roster.name}`}>
-      <h3>{heading(roster, noun, canManage)}</h3>
+      <h3>{inChat(roster)} of {members.length} {shared ? `people from ${members[0].company}` : `${noun} members`} in chat</h3>
       {error && <p className={styles.errorText} role="alert">{error}</p>}
-      {partners && canManage && (
+      {shared && (
         <input type="search" className={styles.textInput} aria-label="Search your people" placeholder="Search your people"
           value={query} onChange={(event) => setQuery(event.target.value)} />
       )}
@@ -110,35 +85,29 @@ export function MembersPanel({ kind, roster, onChange }) {
           const { id, name, is_admin, is_leader, is_owner, in_chat } = member;
           const others = id !== me && !is_leader && !is_owner;
           return (
-            <Person key={id} member={member} lead={lead} absent={partners ? 'Not in chat' : 'Excluded'}>
+            <Person key={id} member={member} lead={lead} absent={shared ? 'Not in chat' : 'Excluded'}>
               {canAppoint && in_chat && others && (
                 <button type="button" className={styles.ghostBtn} disabled={busy}
                   aria-label={is_admin ? `Remove ${name} as admin` : `Make ${name} an admin`}
-                  onClick={() => save('admins', { memberId: id, is_admin: !is_admin })}>
+                  onClick={() => change('admins', { memberId: id, is_admin: !is_admin })}>
                   {is_admin ? 'Remove admin' : 'Make admin'}
                 </button>
               )}
               {canManage && in_chat && others && (
-                <button type="button" className={styles.ghostBtn} disabled={busy || inChat(roster) <= 2}
+                <button type="button" className={styles.ghostBtn} disabled={busy || (!shared && inChat(roster) <= 2)}
                   aria-label={`Remove ${name} from chat`}
-                  onClick={() => save('members', { memberId: id, in_chat: false })}>Remove</button>
+                  onClick={() => change('members', { memberId: id, in_chat: false })}>Remove</button>
               )}
               {canManage && !in_chat && (
                 <button type="button" className={styles.ghostBtn} disabled={busy}
                   aria-label={`Add ${name} to chat`}
-                  onClick={() => save('members', { memberId: id, in_chat: true })}>Add</button>
+                  onClick={() => change('members', { memberId: id, in_chat: true })}>Add</button>
               )}
             </Person>
           );
         })}
       </ul>
       {!listed.length && <p className={styles.formHint}>No one matches “{query.trim()}”.</p>}
-      {partners && !onChange && (
-        <>
-          <h3 className={styles.partnerTitle}>{people(partners.length)} from {partner}</h3>
-          <ul>{partners.map((member) => <Person key={member.id} member={member} />)}</ul>
-        </>
-      )}
     </aside>
   );
 }

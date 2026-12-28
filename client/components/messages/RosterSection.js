@@ -9,16 +9,11 @@ import styles from './messages.module.css';
 
 const PURPOSE_LIMIT = 2000;
 
-export function RosterDetails({ kind, roster }) {
+function RosterDetails({ kind, roster }) {
   const { name, purpose, created_at, created_by } = roster.chat;
   return (
     <>
-      <Facts items={[
-        ['Group name', name],
-        ['Companies', roster.partner && `${roster.company} and ${roster.partner}`],
-        ['Purpose', purpose],
-        ['Created', madeBy(created_at, created_by)],
-      ]} />
+      <Facts items={[['Group name', name], ['Purpose', purpose], ['Created', madeBy(created_at, created_by)]]} />
       <MembersPanel kind={kind} roster={roster} />
       {roster.can_manage && <p className={styles.formHint}>To add or remove people, open the chat and choose Manage members.</p>}
     </>

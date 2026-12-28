@@ -36,8 +36,8 @@ export function TickBar({ name, onUntick, children }) {
 export function Facts({ items }) {
   return (
     <dl className={styles.rosterDetails}>
-      {items.filter(([, value]) => value).map(([label, value]) => (
-        <Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>
+      {items.filter(([, value]) => value).map(([label, value], i) => (
+        <Fragment key={i}><dt>{label}</dt><dd>{value}</dd></Fragment>
       ))}
     </dl>
   );

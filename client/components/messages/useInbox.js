@@ -8,7 +8,7 @@ function updatePreview(list, conversationId, message, me) {
   if (!chat || (chat.last_message_id && BigInt(chat.last_message_id) >= BigInt(message.id))) return list;
   return [{
     ...chat,
-    unread_count: (chat.unread_count ?? 0) + (message.mine ? 0 : 1),
+    unread_count: (chat.unread_count ?? 0) + (message.mine || message.kind === 'note' ? 0 : 1),
     first_alert_id: chat.first_alert_id ?? (isForMe(message, me) ? message.id : null),
     preview: message.body,
     preview_name: message.sender_name,

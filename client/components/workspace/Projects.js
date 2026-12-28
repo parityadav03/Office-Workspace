@@ -7,7 +7,7 @@ import { describeRoster, useRosters } from '../messages/RosterMembers';
 
 const chatPath = (id) => `/messages?conversation=${encodeURIComponent(id)}`;
 
-// The project's own chat, or a way to start it. Nothing for someone who only shares a group with the project.
+// The project's own chat, or a way to start it. Nothing for someone who is only in a relationship it belongs to.
 function ProjectChat({ projectId }) {
   const { setCreating } = useContext(InboxContext);
   const { rosters, error } = useRosters('projects');
@@ -36,6 +36,7 @@ function ProjectChat({ projectId }) {
 export default function Projects({ projectId }) {
   const api = useApi();
   const owner = useContext(OwnerContext);
+  const { setCreating } = useContext(InboxContext);
   const memberId = useContext(DemoMemberContext);
   const [result, setResult] = useState(null);
   const path = projectId ? `/projects/${encodeURIComponent(projectId)}` : '/projects';
@@ -72,7 +73,14 @@ export default function Projects({ projectId }) {
               {chat.name || name} <span className="relationship-badge">Relationship</span>
             </Link>
           ))}
-          {owner && <p><Link className="workspace-action" href={`/relationships?project=${projectId}`}>Connect relationship</Link></p>}
+          {owner && (
+            <p>
+              <button type="button" className="workspace-action"
+                onClick={() => setCreating({ section: 'relationship', id: 'new', project: projectId })}>
+                Start a relationship
+              </button>
+            </p>
+          )}
         </section>
       </div>
     );

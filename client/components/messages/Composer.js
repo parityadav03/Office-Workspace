@@ -3,8 +3,9 @@
 import { useContext, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { DemoMemberContext } from '@/lib/api';
+import { byCompany } from '@/lib/companies';
 import { avatarColor, initials } from '@/lib/format';
-import { EVERYONE, suggestPeople, typedMention } from '@/lib/mentions';
+import { EVERYONE, suggest, typedMention } from '@/lib/mentions';
 import { IconChevronDown, IconSend } from './icons';
 import { KINDS } from './kinds';
 import styles from './messages.module.css';
@@ -20,31 +21,44 @@ const selectStyle = {
   appearance: 'none',
 };
 
-const optionId = ({ id }) => `mention-${id}`;
+const optionId = ({ key }) => `mention-${key}`;
 
-// People to mention. The keyboard stays in the message box, which moves `active` and picks it.
-function Suggestions({ people, active, shared, onPick }) {
+// Who to mention. The keyboard stays in the message box, which moves `active` and picks it.
+function Suggestions({ options, active, onPick }) {
   return (
     <ul className={styles.suggestions} id="mention-suggestions" role="listbox" aria-label="People in this chat">
-      {people.map((person) => (
-        <li key={person.id} id={optionId(person)} className={styles.suggestion} role="option" aria-selected={person === active}
-          ref={person === active ? (row) => { row?.scrollIntoView({ block: 'nearest' }); } : null}
-          onMouseDown={(event) => event.preventDefault()} onClick={() => onPick(person)}>
-          <span className={`${styles.avatar} ${styles.avatarSm} ${styles.round}`} style={{ background: avatarColor(person.id) }}
-            aria-hidden="true">{initials(person.name)}</span>
-          {person.name}
-          <small>{[person.position, shared && person.company].filter(Boolean).join(' · ')}</small>
+      {options.map((option) => (
+        <li key={option.key} id={optionId(option)} className={styles.suggestion} role="option" aria-selected={option === active}
+          ref={option === active ? (row) => { row?.scrollIntoView({ block: 'nearest' }); } : null}
+          onMouseDown={(event) => event.preventDefault()} onClick={() => onPick(option)}>
+          <span className={`${styles.avatar} ${styles.avatarSm} ${option.person ? styles.round : ''}`}
+            style={{ background: avatarColor(option.color) }} aria-hidden="true">{initials(option.name)}</span>
+          {option.name}
+          <small>{option.detail}</small>
         </li>
       ))}
     </ul>
   );
 }
 
-// Who can be mentioned. Everyone comes first when there is more than one other person.
-function mentionable(people, me) {
+const alerts = (count, which) => `Alerts ${which} ${count} ${count === 1 ? 'person' : 'people'}`;
+
+// Who can be mentioned: everyone when there is more than one other person, each company in a shared chat, and each person.
+function mentionable(people, me, shared) {
   const others = people.filter(({ id }) => id !== me);
-  if (others.length < 2) return others;
-  return [{ ...EVERYONE, position: `Alerts the other ${others.length} people`, company: 'Both companies' }, ...others];
+  const options = others.map(({ id, name, position, company }) => ({
+    key: id, color: id, name, person: true, detail: [position, shared && company].filter(Boolean).join(' · '),
+  }));
+  if (others.length < 2) return options;
+
+  const own = people.find(({ id }) => id === me)?.company_id;
+  return [
+    { key: 'everyone', color: 0, name: EVERYONE, detail: alerts(others.length, 'the other') },
+    ...(shared ? byCompany(others) : []).map(({ id, name, people: { length } }) => ({
+      key: `company-${id}`, color: id, name, detail: alerts(length, id === own ? 'the other' : 'its'),
+    })),
+    ...options,
+  ];
 }
 
 // `replyTo` is the message being answered, if any. `onSend` rejects when the message couldn't be sent,
@@ -61,7 +75,7 @@ export default function Composer({ inputRef, people, shared, placeholder, replyT
 
   const typed = typedMention(text, caret);
   const suggestions = typed && typed.start !== closedAt
-    ? suggestPeople(mentionable(people, me), typed.query) : [];
+    ? suggest(mentionable(people, me, shared), typed.query) : [];
   const active = suggestions[Math.min(activeIndex, suggestions.length - 1)];
 
   function change({ target }) {
@@ -146,7 +160,7 @@ export default function Composer({ inputRef, people, shared, placeholder, replyT
           <IconChevronDown size={14} />
         </label>
       </div>
-      {active && <Suggestions people={suggestions} active={active} shared={shared} onPick={pick} />}
+      {active && <Suggestions options={suggestions} active={active} onPick={pick} />}
 
       <form className={styles.composerRow} onSubmit={submit}>
         <input

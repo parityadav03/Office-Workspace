@@ -1,6 +1,6 @@
 # Office Workspace | Messaging V2
 
-Office Workspace is a local demo of company messaging inside a project portal. Employees can find coworkers, start private conversations and discuss projects. Two companies can also share a group while keeping their internal chats private.
+Office Workspace is a local demo of company messaging inside a project portal. Employees can find coworkers, start private conversations and discuss projects. Any number of companies can also work together in a relationship, with one shared chat, while their internal chats stay private.
 
 **Current status** — The standalone demo runs on Next.js, Express and MySQL. It models Office OS membership and project concepts. Integration with Office OS sign-in and the Laravel application is still pending.
 
@@ -15,8 +15,9 @@ Start at [Home](http://localhost:3000) and use **Demo user** to switch identitie
 | C1 · Willow Labs | C1E1 | C1E1–C1E9 | 8 |
 | C2 · Harbor Sports | C2E1 | C2E1–C2E8 | 8 |
 | C3 · Summit Digital | C3E1 | C3E1–C3E8 | 8 |
+| C4 · Cedar Media | C4E1 | C4E1–C4E5 | 5 |
 
-The database has 25 members. C1E6 is inactive, so the selector shows 24. The first part of each code identifies the company. The second identifies the employee within that company. The selector also shows whether someone is an owner or leads a team. Everyone else is listed by position.
+The database has 30 members. C1E6 is inactive, so the selector shows 29. The first part of each code identifies the company. The second identifies the employee within that company. The selector also shows whether someone is an owner or leads a team. Everyone else is listed by position.
 
 ### Teams and projects
 
@@ -30,6 +31,7 @@ The company owner is in every team and project, and in their chats. No team or p
 | C2 · Platform | C2E4 | C2E1, C2E5, C2E7, C2E8 | None |
 | C3 · Analytics | C3E2 | C3E1, C3E3, C3E4 | None |
 | C3 · Mobile | C3E5 | C3E1, C3E6, C3E7, C3E8 | None |
+| C4 · Video | C4E2 | C4E1, C4E4, C4E5 | None |
 
 | Project | Lead | Other members | Seeded chat |
 | --- | --- | --- | --- |
@@ -41,6 +43,7 @@ The company owner is in every team and project, and in their chats. No team or p
 | C2 · Fan Engagement App | C2E3 | C2E1, C2E4, C2E7, C2E8 | None |
 | C3 · Sports Analytics | C3E3 | C3E1, C3E2 | Yes |
 | C3 · Player Stats Export | C3E2 | C3E1, C3E4, C3E5, C3E6 | None |
+| C4 · Match Highlights | C4E3 | C4E1, C4E2, C4E4 | None |
 
 C2E6 has no team or project and shows how an empty account looks.
 
@@ -49,10 +52,8 @@ C2E6 has no team or project and shows how an empty account looks.
 1. **Show a direct message.** In [Messages](http://localhost:3000/messages), choose C1E3 and search for C1E4. In another tab, choose C1E4 and leave the conversation closed. Send two messages from C1E3. If the chat started at zero, C1E4 sees a badge of 2 beside it in the left panel. Open the chat and view the latest message to clear the badge.
 2. **Show a group.** Open Design review as C1E3. Send a Suggestion and view it as C1E5. Reply to it as C1E5, or mention @C1E3, and C1E3 gets an **@** beside the chat. Start with @Everyone instead to alert the whole chat. Switch to C1E2 to show that a coworker outside the group cannot find it.
 3. **Show project context.** As C1E4, open [Projects](http://localhost:3000/projects) and enter Cricket API v3. Its internal chat is available to C1E4. Fantasy App is outside this employee’s seeded assignments.
-4. **Show cross-company work.** In the current local database, open Entity Sports Analysis as C2E1 and C3E4. Both can use the shared chat. C3E4 cannot open the private Sports Analytics team chat.
-5. **Show the owner controls.** As C2E1, open [Relationships](http://localhost:3000/relationships) and choose Summit Digital. Review both sides of the group. Switch to C2E2 to see the employee view without owner controls.
-
-**Fresh installation** — The seed creates internal chats and sample data. Entity Sports Analysis was created in the running demo. Use the relationship walkthrough below to recreate it on a new database.
+4. **Show four companies working together.** Open Cricket Fan App as C1E1 in one tab and as C4E1 in another. Cedar Media joined last, so C4E1 can’t see what was written before. As C1E1, choose **Share older messages** below Cedar Media in the right panel. C4E1 sees everything at once. This can’t be undone, so keep it for the presentation.
+5. **Show how a relationship starts.** As C1E1, choose New group, then Relationship and New relationship, and invite Harbor Sports. C2E1 gets a number beside [Manage relationships](http://localhost:3000/relationships), chooses people and joins. Then suggest another company as C2E1 and approve it as C1E1.
 
 ## 02 / Who can talk to whom?
 
@@ -65,7 +66,7 @@ Company membership determines who appears in coworker search. Conversation parti
 | Direct | Two active coworkers from the same company. Selecting a coworker opens or creates their one shared thread. | WebSocket |
 | Internal group | The creator and at least two other active coworkers. A name and purpose are required. | WebSocket |
 | Team or project chat | One for each team or project, made up of its members. Membership alone does not grant chat access, because people can be left out. | WebSocket |
-| Shared group | Employees selected by both owners. A project link is optional. The Relationship badge identifies the chat. | WebSocket |
+| Relationship chat | One for each relationship, with people from any number of companies. Each owner chooses their own company’s people. | WebSocket |
 
 ### Membership in the local demo
 
@@ -77,7 +78,7 @@ Company membership determines who appears in coworker search. Conversation parti
 | Design · team | C1E1, C1E3, C1E5, C1E8 |
 | Cricket Integration · internal | C2E1–C2E5 |
 | Sports Analytics · internal | C3E1, C3E2, C3E3 |
-| Entity Sports Analysis · shared | C2E1–C2E5 and C3E1–C3E4 |
+| Cricket Fan App · relationship | C1E1, C1E2, C1E4, C1E7, C2E1, C2E3 (admin), C2E4, C2E7, C3E1, C3E2, C3E4, C4E1, C4E2, C4E3 |
 
 ### What each role can do in a team or project chat
 
@@ -89,55 +90,60 @@ Company membership determines who appears in coworker search. Conversation parti
 
 ### Company boundaries
 
-C3E4 can talk to C2E1 in Entity Sports Analysis. That does not make C2E1 searchable as a coworker or allow C3E4 to start a private conversation with C2E1.
+C3E4 can talk to C2E1 in Cricket Fan App. That does not make C2E1 searchable as a coworker or allow C3E4 to start a private conversation with C2E1.
 
 ### Everyday messaging
 
-- **Home** welcomes anyone who has never sent a message with expandable boxes for Coworkers, Teams, Projects, Groups and Relationships. Owners see partner companies under Relationships. Employees see only the shared groups they belong to. The regular Home page appears after their first message.
+- **Home** welcomes anyone who has never sent a message with expandable boxes for Coworkers, Teams, Projects, Groups and Relationships. Owners can also answer an invitation there. The regular Home page appears after their first message.
 - **The left panel** is the only list of chats. Each chat sits in one section: **Coworkers** (one-to-one chats and groups), **Teams**, **Projects** or **Relationships**, newest first. A section can be closed and then shows its unread total. The title above the page explains the section of the open chat.
 - **Search** in the left panel filters accessible chat names and finds active coworkers by name or email after a 300 ms pause. The API excludes the caller and returns up to ten matches.
-- **The right panel** describes the open chat. **About** says what it is for, who can see it and links to its project. **Show** counts the messages and can limit the chat to issues, errors or suggestions. In project chats and shared groups, issues and errors count only what is still open, and **Resolved** lists the rest. Unread messages stay unread while a filter hides them. **Members** lists the people and their roles. A shared group has a short list for each company, the reader’s own first, and **Show all** opens the rest. Below 1,200 pixels it opens from **Details** in the chat header.
-- **New group** sits at the top of the left panel and opens in the message area with four options in a row. The chosen one expands below them. **Coworkers** creates a private group with at least two other people. Every member list has an **Everyone** box and a search for adding or excluding people. **Team** and **Project** show the details of an existing chat, with a button to open it in Messages, or create one. **Relationship** lists the groups shared with other companies. An owner starts one by inviting a connected company, and the other owner answers in the same list, choosing their own people. Employees see the shared groups they are in.
+- **The right panel** describes the open chat. **About** says what it is for, who can see it and links to its project. **Show** counts the messages and can limit the chat to issues, errors or suggestions. In project and relationship chats, issues and errors count only what is still open, and **Resolved** lists the rest. Unread messages stay unread while a filter hides them. **Members** lists the people and their roles. A relationship has a short list for each company, the reader’s own first, and **Show all** opens the rest. Below 1,200 pixels it opens from **Details** in the chat header.
+- **New group** sits at the top of the left panel and opens in the message area with four options in a row. The chosen one expands below them. **Coworkers** creates a private group with at least two other people. Every member list has an **Everyone** box and a search for adding or excluding people. **Team** and **Project** show the details of an existing chat, with a button to open it in Messages, or create one. **Relationship** shows the relationships someone is in. Owners can also start one or answer an invitation there.
 - **Team and project chats** follow the same rules, with one chat for each team or project. Any member can create it and leave people out, but the creator, the lead and the company owner are always included. The purpose starts as the project’s description. With **Manage members** in the right panel, the lead, the company owner and chat admins can remove people or add them back. This is the only place to change members. Only the lead and the owner choose admins, who carry a shield badge next to their name.
-- **Shared groups** show each sender’s company. With **Manage members**, each company’s owner and the admins they choose change only their own people. Both owners are always included. Owners see a number beside **Manage relationships** while an invitation waits for their answer.
-- **Resolving** works in project chats and shared groups. Anyone in the chat can mark an issue or error as resolved, which shows their name beside it, or reopen it.
+- **Relationship chats** show each sender’s company. A line in the chat says when a company joins or leaves. These lines are not unread and don’t count as messages. Section 03 explains who can do what.
+- **Resolving** works in project and relationship chats. Anyone in the chat can mark an issue or error as resolved, which shows their name beside it, or reopen it.
 - **A project’s page** opens its chat, or offers **Create chat** when there is none.
-- **Mentions** alert people. Typing @ suggests the people in the chat, and anyone whose name follows an @ is told. **@Everyone** tells all the others at once, including the other company's people in a shared chat. Anyone can use it, and it is suggested when a chat has at least three people. A yellow **@** appears beside the chat in the left panel, or beside its section while that is closed, and stays until the chat is read. The chat opens at the first message that caused it, and messages meant for the reader are yellow. Only names of people in the chat are coloured, because only they are told.
+- **Mentions** alert people. Typing @ suggests the people in the chat, and anyone whose name follows an @ is told. **@Everyone** tells all the others at once. In a relationship, an @ with a company’s name, such as **@Harbor Sports**, tells all of its people in the chat. Anyone can use both, and they are suggested when a chat has at least three people. A yellow **@** appears beside the chat in the left panel, or beside its section while that is closed, and stays until the chat is read. The chat opens at the first message that caused it, and messages meant for the reader are yellow. Only names from this chat are coloured, because only those people are told.
 - **Replies** quote the message they answer. The arrow beside a message starts one, and clicking a quote goes to the original. The person replied to is alerted like someone who is mentioned.
 - **Messages** support Normal, Issue, Error and Suggestion categories. Text is limited to 4,000 characters. The chat displays the latest 30 messages and offers earlier history.
 - **Unread badges** count incoming messages separately for each participant. The count survives a reload and clears when the latest message is visible. Other members keep their own counts.
 
-## 03 / Relationships and shared groups
+## 03 / Relationships
 
-A relationship connects companies. A group connects selected employees. Owners can establish the company connection before deciding whether to create a chat.
+A relationship is one shared place where any number of companies work on something together, such as a project. It has a name, a purpose and one chat. The company that starts it decides which companies are in it, and each company chooses its own people.
 
-### Create a relationship
+### Start one
 
-1. Sign in through the demo selector as an owner. Open **Relationships** and choose the partner company. The diagram shows the two companies and invitation status.
-2. Choose at least one active employee from your company. The owner is always included. Leave Groups empty to connect without a chat, or select one or more groups now.
-3. Click **Send relationship invitation**. The other owner opens Relationships, selects the inviting company, chooses their own employees and clicks **Accept relationship**. If the page was already open, it says when there is something new, and Refresh shows it.
-4. Approve each group invitation separately. Either owner can add groups later with **+ Add groups**.
+1. As an owner, open **New group**, then **Relationship** and **New relationship**.
+2. Enter a name and purpose, tick the companies to invite and choose your own people. A link to one of your projects is optional, and choosing it ticks the people in it.
+3. Click **Start relationship**. The chat opens straight away.
+4. Each invited owner gets a number beside **Manage relationships**. They see the purpose and which companies are in it, then choose their own people and click **Join**, or **Decline**. Nobody waits for the other companies.
 
-### Choose a group
+### Who can do what
 
-| Choice | What happens |
-| --- | --- |
-| No group | The companies connect. No conversation is created. |
-| Existing private group | Its active members are checked automatically. The partner approves a new shared group. Private history stays in the original chat. |
-| Internal project group | The name defaults to the project chat name and can be edited. The partner chooses an available local project and clicks Accept and link project. |
-| New group | Enter a name and select employees. The other owner clicks Accept group. Neither side needs a project. |
+| | Owner of the company that started it | Owners of the other companies |
+| --- | --- | --- |
+| Choose their own people and admins | Yes | Yes |
+| Bring in another company | Invites it | Suggests it, and the starting owner approves |
+| Share older messages with a newer company | Yes | Yes, if their company can read them |
+| Remove a company | Yes | No |
+| Change the name and purpose | Yes | No |
+| End it | Closes it for every company | Leaves with their own people |
 
-The picker offers local groups the owner belongs to. Selecting multiple groups combines their members without duplicates. Review the final checkboxes carefully. **Everyone checked joins each group in that request.** Send separate invitations if the groups need different people.
+Owners are always in the chat. The admins they choose can add and remove people from their own company only. Employees read, write, mention and resolve, and see which companies are in it or invited.
 
-### Recreate the nine-person example on a fresh database
+Every change is made in the panel beside the chat. The **Relationships** page gives owners an overview of all their relationships and lists what waits for their answer.
 
-- As **C3E1**, select Harbor Sports, choose Sports Analytics, and rename the proposed group to Entity Sports Analysis. Include C3E1–C3E4. Send the invitation.
-- As **C2E1**, accept the company relationship with C2E1–C2E5. Choose Cricket Integration, verify those five employees and accept the project link. Open the group from Relationships or Messages.
-- Both companies now see one nine-person thread. Each local project retains its private history. The shared thread begins empty.
+### Older messages
 
-### Maintain access
+- Companies invited at the start can read everything, even if they join a few days later.
+- A company added later reads from the moment it joins. Earlier messages stay hidden from it in the chat, in quotes and in all counts.
+- **Share older messages** shows them to one company. One owner is enough, it covers the messages of every company, and it can’t be undone. A line in the chat says who shared them.
+- When a company leaves or is removed, its people lose access and what they wrote stays. If it is invited again, it starts like a new company.
 
-**Edit default members** affects future invitations. **Manage group members** changes only that shared group. Each owner controls their own side. New members can read earlier shared messages without receiving badges for them. Removing someone revokes access. **Disconnect group** closes the chat for both sides and leaves the relationship active.
+### The ready-made example
+
+Cricket Fan App joins all four companies. Willow Labs started it with Harbor Sports and Summit Digital, and Cedar Media joined last. Each company linked its own project: Live Scores Widget, Fan Engagement App, Player Stats Export and Match Highlights.
 
 ## 04 / Run the demo on Windows
 
@@ -170,7 +176,7 @@ DB_NAME=office_chat_v2
 
 ### Upgrading an older demo
 
-The current schema and seed include all ten updates. Do not replay migrations after a fresh installation. For an older database, back it up, inspect its existing tables and apply only missing, applicable migrations in order.
+The current schema and seed include all twelve updates. Do not replay migrations after a fresh installation. For an older database, back it up, inspect its existing tables and apply only missing, applicable migrations in order.
 
 | Migration in database/migrations | Purpose |
 | --- | --- |
@@ -184,6 +190,8 @@ The current schema and seed include all ten updates. Do not replay migrations af
 | [008_resolved_messages.sql](database/migrations/008_resolved_messages.sql) | Records when an issue or error was resolved, and by whom. |
 | [009_shared_groups.sql](database/migrations/009_shared_groups.sql) | Adds a purpose and admins to shared groups, and puts each company’s owner in all of its shared groups. |
 | [010_owner_titles.sql](database/migrations/010_owner_titles.sql) | Demo data only. Gives every company owner the job title CEO. Assumes the seeded IDs. |
+| [011_relationships.sql](database/migrations/011_relationships.sql) | Turns each group of two companies into a relationship that any number can join, and lets older messages be hidden from a newer company. Answer or cancel open invitations first, because only active groups are moved. |
+| [012_demo_four_companies.sql](database/migrations/012_demo_four_companies.sql) | Demo data only. Adds Cedar Media and Cricket Fan App, a relationship of all four companies. Assumes the seeded IDs. |
 
 ## 05 / Architecture and data flow
 
@@ -194,11 +202,11 @@ The frontend uses Next.js, React and JavaScript. The Express server handles HTTP
 | Location | Responsibility |
 | --- | --- |
 | [client/app](client/app) | Home, Projects, Messages and Relationships routes, layout and shared styling |
-| [client/components/workspace](client/components/workspace) | Left panel, search, demo identity, project links and the owner relationship interface |
-| [client/components/messages](client/components/messages) | Live inbox, group forms, chat history, composer, filters and chat details |
+| [client/components/workspace](client/components/workspace) | Left panel, search, demo identity, Home, projects and the overview of relationships |
+| [client/components/messages](client/components/messages) | Live inbox, group and relationship forms, chat history, composer, filters and chat details |
 | [client/lib](client/lib) | API client, search timing, WebSocket connection and display helpers |
-| [server/src/routes](server/src/routes) | Member lookup, projects, conversations, relationship invitations and membership changes |
-| [server/src/services](server/src/services) | Conversation access checks, conversation constants and WebSocket delivery |
+| [server/src/routes](server/src/routes) | Member lookup, projects, conversations, relationships and membership changes |
+| [server/src/services](server/src/services) | Conversation access checks, messages, mentions and WebSocket delivery |
 | [server/src](server/src) | Server entry point, demo authentication middleware and MySQL connection pool |
 | [database](database) | Schema, seed data and upgrade scripts |
 
@@ -214,7 +222,7 @@ All chats use WebSockets for live messages and fetch missed messages over HTTP a
 
 ## 06 / Database reference
 
-The current `office_chat_v2` schema has **23 tables**. It started with 21 tables based on the Office OS migrations. Two additional tables support the collaboration workflow.
+The current `office_chat_v2` schema has **23 tables**. It started with 21 tables based on the Office OS migrations. Two more hold the relationships.
 
 ### Tables used by messaging
 
@@ -222,23 +230,22 @@ The current `office_chat_v2` schema has **23 tables**. It started with 21 tables
 | --- | --- |
 | `companies`, `company_members`, `positions` | Organization, employee identity, active status, owner flag and directory role |
 | `projects`, `project_members` | Local projects and assignments. Project descriptions are restricted to assigned employees. |
-| `company_relationships` | Inviting company, receiving company, invitation details and connection status |
-| `company_relationship_contacts` | Default employees selected by each side for a relationship |
-| `project_collaborations` | One group invitation or link, optional source and target projects, invited employees, status and resulting conversation |
-| `collaboration_activity` | Records group decisions and changes, the acting owner and details |
+| `relationships` | The company that started each relationship, and when it was closed. The name and purpose are on its chat. |
+| `relationship_companies` | Each company in a relationship: its status, who asked, its own project, when it joined and which older messages are hidden from it |
 | `conversations` | Chat type, name, purpose, project or relationship reference and creator |
-| `conversation_participants` | Who may read and send, plus each member’s last read message ID |
+| `conversation_participants` | Who may read and send, admins of a relationship, and each member’s last read and last hidden message ID |
 | `messages` | Sender, conversation, body, category, body type, timestamps, the message it replies to, and who resolved it and when |
 | `message_mentions` | Who is mentioned in a message |
 
-Other tables model users, sessions, passwords, teams, shifts, employee timings and attachments. Some exist for schema alignment only.
+Other tables model users, sessions, passwords, teams, shifts, employee timings and attachments. Some exist for schema alignment only, such as `company_relationships` from Office OS.
 
 ### Codes and compatibility
 
-- **Conversations** use type 1 for direct chats, 2 for groups and 4 for internal project chats. A shared chat uses type 2 with a relationship reference. Legacy types 3 and 5 are excluded from the current inbox and access routes.
+- **Conversations** use type 1 for direct chats, 2 for groups and 4 for internal project chats. The chat of a team or a relationship uses type 2 and points to it. Legacy types 3 and 5 are excluded from the current inbox and access routes.
 - **Message categories** use 1 Normal, 2 Issue, 3 Error and 4 Suggestion.
-- **Relationship status** uses 1 invited, 2 pending confirmation, 3 confirmed and 4 declined. The current owner workflow uses 1, 3 and 4.
-- **Group invitations** can be pending, active, rejected, cancelled or disconnected. An accepted invitation has one shared conversation ID. Project links can be empty for standalone groups.
+- **Body types** use 1 for messages and 5 for lines that nobody wrote, such as “Harbor Sports joined”.
+- **A company in a relationship** is suggested, invited, joined or declined. Its row is deleted when it leaves or is removed.
+- **Hidden messages** are those up to `hidden_to_message_id`. 0 hides nothing. It is empty for a company that was added later and hasn’t joined yet.
 
 ### Check the database in Workbench
 
@@ -267,23 +274,25 @@ The browser calls `/api` on port 3000. Next.js forwards it to Express on port 40
 | POST /teams/:id/members or /projects/:id/members | Pass memberId and in_chat to add or remove one person. |
 | POST /teams/:id/admins or /projects/:id/admins | Pass memberId and is_admin. Lead or owner only. |
 | GET /members/search?q=C1E4 | Find active coworkers by name or email. |
-| GET /conversations | Return visible threads, previews, last read IDs and unread counts. first_alert_id is the first unread message that mentions the caller or replies to them. |
-| GET /conversations/:id | Return the purpose, partner company, linked project, members with roles and message counts by kind. |
+| GET /conversations | Return visible threads, previews, last read IDs and unread counts. first_alert_id is the first unread message that mentions the caller or replies to them. older_hidden tells that messages from before the caller’s company joined are hidden. |
+| GET /conversations/:id | Return the purpose, linked project, members with roles and message counts by kind. |
 | POST /conversations/direct | Pass memberId. Returns 200 for an existing chat or 201 for a new one. |
 | POST /conversations/group | Pass name, purpose and memberIds for at least two coworkers. |
-| GET /conversations/:id/messages | Fetch chronological history. Use limit from 1 to 100 and either before or after for pagination. Pass kind to get one message type. Issues and errors leave out resolved ones, which kind=resolved returns. Each message lists its mentions and quotes the one it replies to. |
+| GET /conversations/:id/messages | Fetch chronological history. Use limit from 1 to 100 and either before or after for pagination. Pass kind to get one message type. Issues and errors leave out resolved ones, which kind=resolved returns. Each message lists its mentions and quotes the one it replies to. Lines that nobody wrote have the kind note. |
 | POST /conversations/:id/messages | Send body with an optional kind and replyTo, the ID of a message in the same chat. Accepted kinds are normal, issue, error and suggestion. |
-| POST /conversations/:id/resolved | Pass messageId and resolved. For issues and errors in project chats and shared groups. |
+| POST /conversations/:id/resolved | Pass messageId and resolved. For issues and errors in project and relationship chats. |
 | POST /conversations/:id/read | Pass messageId. Read progress can only advance within this conversation. |
 | GET /projects or /projects/:id | List accessible projects or fetch one project and its permitted chats. |
-| GET /shared-groups/chats | List the shared groups the caller is in. Owners get all of the company’s, with invitations that are still open. |
-| POST /shared-groups/:id/members | Pass memberId and in_chat to add or remove someone from the caller’s company. |
-| POST /shared-groups/:id/admins | Pass memberId and is_admin. Owner only. |
-| GET /relationships/waiting | Count the invitations that wait for this owner’s answer. |
-| GET /relationships | Return owner dashboard data, eligible local groups, partner companies, member lists and invitations. |
-| POST /relationships | Send partnerId, memberIds and optional groups. An empty groups array creates only the relationship. |
-| POST /relationships/:id | Owner actions include accept, reject, cancel and members. |
-| POST /relationships/:id/projects/:linkId | Accept, reject or cancel an invitation. Manage members, rename or disconnect an active group. Also used for groups without a project. |
+| GET /relationships/chats | List the relationships the caller is in, with their companies and people and what the caller may do. Owners also get invitations. |
+| GET /relationships/companies | List the other companies. Owner only. |
+| GET /relationships/waiting | Count the invitations and suggestions that wait for this owner’s answer. |
+| POST /relationships | Start a relationship. Pass name, purpose, companyIds, memberIds and an optional projectId. Owner only. |
+| POST /relationships/:id/answer | Pass accept and, to join, memberIds and an optional projectId. |
+| POST /relationships/:id/companies | Pass companyId and an action: invite, suggest, withdraw, remove or share. |
+| POST /relationships/:id/details | Pass name and purpose. Starting owner only. |
+| POST /relationships/:id/leave or /close | Leave with the company’s people, or close it for every company. |
+| POST /relationships/:id/members | Pass memberId and in_chat to add or remove someone from the caller’s company. |
+| POST /relationships/:id/admins | Pass memberId and is_admin. Owner only. |
 | POST /messaging/socket-ticket | Issue a single-use connection ticket valid for 30 seconds. |
 
 ### Live events
@@ -293,7 +302,7 @@ Every open tab connects to `ws://localhost:4000/ws/messaging` and sends its tick
 - `direct.created`, `group.created` and `group.changed` refresh the inbox.
 - `direct.message`, `group.message` and `project_team.message` update the thread and preview.
 - `message.changed` updates a message in place, for example when it is resolved.
-- `invitation.changed` tells both owners about a change to their connection, invitations or groups.
+- `invitation.changed` tells the owners in a relationship about an invitation or any other change to it.
 - `conversation.read` synchronizes the same employee’s read position across tabs.
 
 ## 08 / Verification and next steps
@@ -305,9 +314,9 @@ These are results from development sessions using local browsers, HTTP requests 
 | Scenario | Observed result |
 | --- | --- |
 | Concurrent direct chat creation | Twelve simultaneous requests for the same pair returned one conversation. |
-| Company and project permissions | Nonparticipants could not open or send to protected chats. An extra shared member did not receive private project access. |
-| Owner approvals | Duplicate approvals created one group. Employees could not use management routes. |
-| Group selection | Overlapping groups selected each employee once. Owners could adjust selections and create a relationship without a group. |
+| Company and project permissions | Nonparticipants could not open or send to protected chats. Someone in a relationship chat did not receive access to a linked private project. |
+| Relationship rights | Every action was tried as each kind of owner, admin, employee and outsider. Two owners acting at the same moment left one consistent result. |
+| Older messages | A company that joined later could not reach them through history, quotes, counts, replies or live events until an owner shared them. |
 | Unread badges | Counts survived a reload, cleared across the reader’s tabs and stayed independent for other employees. Scrolling up and a simulated hidden tab preserved counts. |
 
 ### Historical performance measurements
@@ -325,7 +334,7 @@ An earlier local benchmark compared WebSocket delivery against three-second HTTP
 - **npm is missing.** Reopen VS Code after installing Node.js. Verify `node -v` and `npm.cmd -v`. Use npm.cmd if PowerShell blocks npm.ps1.
 - **Port already in use.** Check the running app before launching another instance. Stop a previous development server in its terminal with Ctrl+C if needed.
 - **The page loads but chats fail.** Check MySQL on port 3306, the server environment file, the database name and which migrations have already run.
-- **A chat or control is missing.** Verify the selected user, company, owner flag and chat membership. Check the other owner’s approval and refresh Relationships.
+- **A chat or control is missing.** Verify the selected user, company, owner flag and chat membership. A company’s people only see a relationship once their owner has joined it.
 
 ### Before public deployment
 

@@ -28,8 +28,12 @@ export function Status({ loading, error }) {
   return null;
 }
 
-// `locked` maps the ID of anyone who can’t be unticked to the reason.
-export function Checklist({ members, ids, onChange, disabled, locked = {} }) {
+export const PEOPLE = {
+  title: 'Members', all: 'Everyone', unit: 'people', search: 'Search people to add or exclude', none: 'No one matches',
+};
+
+// `locked` maps the ID of anyone who can’t be unticked to the reason. `words` are for listing something else than people.
+export function Checklist({ members, ids, onChange, disabled, locked = {}, words = PEOPLE }) {
   const [query, setQuery] = useState('');
   const all = ids.length === members.length;
   // Starting from everyone, the chips name who is left out. Otherwise they name who is in.
@@ -53,15 +57,15 @@ export function Checklist({ members, ids, onChange, disabled, locked = {} }) {
 
   return (
     <fieldset className={styles.checklist} disabled={disabled}>
-      <legend>Members · {ids.length} of {members.length} selected</legend>
+      <legend>{words.title} · {ids.length} of {members.length} selected</legend>
       <label className={styles.everyone}>
         <input type="checkbox" checked={all} disabled={always.length === members.length} onChange={toggleEveryone}
           ref={(input) => { if (input) input.indeterminate = !all && ids.length > always.length; }} />
-        Everyone
-        <small>{members.length} people</small>
+        {words.all}
+        <small>{members.length} {words.unit}</small>
       </label>
-      <input type="search" className={styles.textInput} aria-label="Search people to add or exclude"
-        placeholder="Search people to add or exclude" value={query} onChange={(event) => setQuery(event.target.value)}
+      <input type="search" className={styles.textInput} aria-label={words.search} placeholder={words.search}
+        value={query} onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} />
       {chips.length > 0 && (
         <div className={styles.chips}>
@@ -83,7 +87,7 @@ export function Checklist({ members, ids, onChange, disabled, locked = {} }) {
             )}
           </label>
         ))}
-        {!found.length && <p className={styles.formHint}>No one matches “{query.trim()}”.</p>}
+        {!found.length && <p className={styles.formHint}>{words.none} “{query.trim()}”.</p>}
       </div>
     </fieldset>
   );
@@ -164,12 +168,12 @@ export function RosterForm({
   );
 }
 
-export function Picker({ label, items, value, onChange }) {
+export function Picker({ label, none, items, value, onChange, ...props }) {
   return (
     <label className={styles.picker}>
       {label}
-      <select className={styles.textInput} value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="">Choose…</option>
+      <select className={styles.textInput} value={value} onChange={(event) => onChange(event.target.value)} {...props}>
+        <option value="">{none}</option>
         {items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>
     </label>

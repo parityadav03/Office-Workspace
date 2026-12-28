@@ -7,7 +7,6 @@ import members from './routes/members.js';
 import conversations from './routes/conversations.js';
 import relationships from './routes/relationships.js';
 import projects from './routes/projects.js';
-import sharedGroups from './routes/shared-groups.js';
 import teams from './routes/teams.js';
 import { attachMessagingEvents, createMessagingTicket } from './services/messaging-events.js';
 
@@ -38,7 +37,6 @@ app.use('/api/members', members);
 app.use('/api/conversations', conversations);
 app.use('/api/projects', projects);
 app.use('/api/teams', teams);
-app.use('/api/shared-groups', sharedGroups);
 
 app.use((err, req, res, next) => {
   console.error(err);

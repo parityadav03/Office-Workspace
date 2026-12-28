@@ -53,7 +53,6 @@
 
 .name { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--os-ink); font-weight: 600; text-decoration: none; }
 a.name:hover { color: var(--os-active); }
-.status { color: var(--os-muted); font-size: 13px; }
 
 .action {
   display: inline-flex; align-items: center; flex-shrink: 0;

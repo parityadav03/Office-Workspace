@@ -7,7 +7,8 @@ SET @seed_time = CURRENT_TIMESTAMP;
 INSERT INTO companies (id, name, size, country, email, created_at, updated_at) VALUES
     (1, 'Willow Labs', '11-50', 'India', 'office@willow.test', @seed_time, @seed_time),
     (2, 'Harbor Sports', '11-50', 'India', 'office@harbor.test', @seed_time, @seed_time),
-    (3, 'Summit Digital', '1-10', 'India', 'office@summit.test', @seed_time, @seed_time);
+    (3, 'Summit Digital', '1-10', 'India', 'office@summit.test', @seed_time, @seed_time),
+    (4, 'Cedar Media', '1-10', 'India', 'office@cedar.test', @seed_time, @seed_time);
 
 INSERT INTO positions (id, company_id, name, created_at, updated_at) VALUES
     (1, 1, 'CEO', @seed_time, @seed_time),
@@ -19,7 +20,10 @@ INSERT INTO positions (id, company_id, name, created_at, updated_at) VALUES
     (7, 3, 'CEO', @seed_time, @seed_time),
     (8, 3, 'Developer', @seed_time, @seed_time),
     (9, 3, 'Designer', @seed_time, @seed_time),
-    (10, 2, 'CEO', @seed_time, @seed_time);
+    (10, 2, 'CEO', @seed_time, @seed_time),
+    (11, 4, 'CEO', @seed_time, @seed_time),
+    (12, 4, 'Video Editor', @seed_time, @seed_time),
+    (13, 4, 'Developer', @seed_time, @seed_time);
 
 INSERT INTO company_members
     (id, company_id, name, email, member_code, position_id, is_owner, status, created_at, updated_at)
@@ -48,7 +52,12 @@ VALUES
     (22, 3, 'C3E8', 'c3e8@summit.test', 'SD008', 8, 0, 1, @seed_time, @seed_time),
     (23, 1, 'C1E7', 'c1e7@willow.test', 'WL009', 2, 0, 1, @seed_time, @seed_time),
     (24, 1, 'C1E8', 'c1e8@willow.test', 'WL010', 3, 0, 1, @seed_time, @seed_time),
-    (25, 1, 'C1E9', 'c1e9@willow.test', 'WL011', 3, 0, 1, @seed_time, @seed_time);
+    (25, 1, 'C1E9', 'c1e9@willow.test', 'WL011', 3, 0, 1, @seed_time, @seed_time),
+    (26, 4, 'C4E1', 'c4e1@cedar.test', 'CM001', 11, 1, 1, @seed_time, @seed_time),
+    (27, 4, 'C4E2', 'c4e2@cedar.test', 'CM002', 12, 0, 1, @seed_time, @seed_time),
+    (28, 4, 'C4E3', 'c4e3@cedar.test', 'CM003', 13, 0, 1, @seed_time, @seed_time),
+    (29, 4, 'C4E4', 'c4e4@cedar.test', 'CM004', 12, 0, 1, @seed_time, @seed_time),
+    (30, 4, 'C4E5', 'c4e5@cedar.test', 'CM005', 13, 0, 1, @seed_time, @seed_time);
 
 -- The owner is in every team and project of the company, and leads none of them.
 -- Admins manage who is in the team's chat.
@@ -58,7 +67,8 @@ INSERT INTO teams (id, company_id, name, created_at, updated_at) VALUES
     (3, 2, 'Product', @seed_time, @seed_time),
     (4, 2, 'Platform', @seed_time, @seed_time),
     (5, 3, 'Analytics', @seed_time, @seed_time),
-    (6, 3, 'Mobile', @seed_time, @seed_time);
+    (6, 3, 'Mobile', @seed_time, @seed_time),
+    (7, 4, 'Video', @seed_time, @seed_time);
 
 INSERT INTO team_members (team_id, company_member_id, is_leader, is_admin, created_at, updated_at) VALUES
     (1, 2, 1, 0, @seed_time, @seed_time), (1, 1, 0, 0, @seed_time, @seed_time), (1, 3, 0, 0, @seed_time, @seed_time), (1, 4, 0, 0, @seed_time, @seed_time), (1, 23, 0, 0, @seed_time, @seed_time),
@@ -66,7 +76,8 @@ INSERT INTO team_members (team_id, company_member_id, is_leader, is_admin, creat
     (3, 7, 1, 0, @seed_time, @seed_time), (3, 6, 0, 0, @seed_time, @seed_time), (3, 9, 0, 0, @seed_time, @seed_time), (3, 10, 0, 0, @seed_time, @seed_time),
     (4, 10, 1, 0, @seed_time, @seed_time), (4, 6, 0, 0, @seed_time, @seed_time), (4, 11, 0, 0, @seed_time, @seed_time), (4, 13, 0, 0, @seed_time, @seed_time), (4, 14, 0, 0, @seed_time, @seed_time),
     (5, 16, 1, 0, @seed_time, @seed_time), (5, 15, 0, 0, @seed_time, @seed_time), (5, 17, 0, 0, @seed_time, @seed_time), (5, 18, 0, 0, @seed_time, @seed_time),
-    (6, 19, 1, 0, @seed_time, @seed_time), (6, 15, 0, 0, @seed_time, @seed_time), (6, 20, 0, 0, @seed_time, @seed_time), (6, 21, 0, 0, @seed_time, @seed_time), (6, 22, 0, 0, @seed_time, @seed_time);
+    (6, 19, 1, 0, @seed_time, @seed_time), (6, 15, 0, 0, @seed_time, @seed_time), (6, 20, 0, 0, @seed_time, @seed_time), (6, 21, 0, 0, @seed_time, @seed_time), (6, 22, 0, 0, @seed_time, @seed_time),
+    (7, 27, 1, 0, @seed_time, @seed_time), (7, 26, 0, 0, @seed_time, @seed_time), (7, 29, 0, 0, @seed_time, @seed_time), (7, 30, 0, 0, @seed_time, @seed_time);
 
 INSERT INTO projects
     (id, company_id, relationship_id, name, description, issue_key, created_at, updated_at)
@@ -117,7 +128,7 @@ INSERT INTO messages (id, conversation_id, sender_member_id, reply_to_message_id
 INSERT INTO message_mentions (message_id, member_id, created_at, updated_at) VALUES
     (5, 3, @seed_time - INTERVAL 170 MINUTE, @seed_time - INTERVAL 170 MINUTE);
 
--- Private projects for the other two companies. Shared groups are created on acceptance.
+-- Private projects for two of the other companies.
 INSERT INTO projects (id,company_id,name,description,issue_key,created_at,updated_at) VALUES
     (3,2,'Cricket Integration','Integrate scores into the sports dashboard.','INTG',@seed_time,@seed_time),
     (4,3,'Sports Analytics','Build a match analytics dashboard.','STAT',@seed_time,@seed_time);
@@ -139,13 +150,15 @@ INSERT INTO projects (id, company_id, name, description, issue_key, created_at, 
     (5, 1, 'Live Scores Widget', 'Embed live scores on partner websites.', 'LIVE', @seed_time, @seed_time),
     (6, 1, 'Billing Portal', 'Let customers view and pay their invoices.', 'BILL', @seed_time, @seed_time),
     (7, 2, 'Fan Engagement App', 'Polls, quizzes and match alerts for fans.', 'FANS', @seed_time, @seed_time),
-    (8, 3, 'Player Stats Export', 'Export player statistics as reports.', 'PLYR', @seed_time, @seed_time);
+    (8, 3, 'Player Stats Export', 'Export player statistics as reports.', 'PLYR', @seed_time, @seed_time),
+    (9, 4, 'Match Highlights', 'Cut short video highlights after every match.', 'HIGH', @seed_time, @seed_time);
 
 INSERT INTO project_members (project_id, company_member_id, is_leader, created_at, updated_at) VALUES
     (5, 4, 1, @seed_time, @seed_time), (5, 1, 0, @seed_time, @seed_time), (5, 2, 0, @seed_time, @seed_time), (5, 23, 0, @seed_time, @seed_time), (5, 24, 0, @seed_time, @seed_time),
     (6, 2, 1, @seed_time, @seed_time), (6, 1, 0, @seed_time, @seed_time), (6, 5, 0, @seed_time, @seed_time), (6, 25, 0, @seed_time, @seed_time),
     (7, 9, 1, @seed_time, @seed_time), (7, 6, 0, @seed_time, @seed_time), (7, 10, 0, @seed_time, @seed_time), (7, 13, 0, @seed_time, @seed_time), (7, 14, 0, @seed_time, @seed_time),
-    (8, 16, 1, @seed_time, @seed_time), (8, 15, 0, @seed_time, @seed_time), (8, 18, 0, @seed_time, @seed_time), (8, 19, 0, @seed_time, @seed_time), (8, 20, 0, @seed_time, @seed_time);
+    (8, 16, 1, @seed_time, @seed_time), (8, 15, 0, @seed_time, @seed_time), (8, 18, 0, @seed_time, @seed_time), (8, 19, 0, @seed_time, @seed_time), (8, 20, 0, @seed_time, @seed_time),
+    (9, 28, 1, @seed_time, @seed_time), (9, 26, 0, @seed_time, @seed_time), (9, 27, 0, @seed_time, @seed_time), (9, 29, 0, @seed_time, @seed_time);
 
 -- The Design team's chat. C1E9 is in the team but left out of the chat.
 INSERT INTO conversations (type, team_id, name, purpose, created_by, created_at, updated_at) VALUES
@@ -159,6 +172,61 @@ INSERT INTO messages (conversation_id, sender_member_id, category, body, created
 INSERT INTO conversation_participants (conversation_id, member_id, created_at, updated_at)
 SELECT @design_chat, company_member_id, @seed_time - INTERVAL 1 HOUR, @seed_time - INTERVAL 1 HOUR
 FROM team_members WHERE team_id = 2 AND company_member_id <> 25;
+
+-- Cricket Fan App, a relationship of all four companies. Willow Labs started it with Harbor Sports and Summit Digital.
+-- Cedar Media was added later, so its people can't read the older messages until an owner shares them.
+SET @started = @seed_time - INTERVAL 3 DAY, @added = @seed_time - INTERVAL 3 HOUR;
+INSERT INTO relationships (company_id, created_at, updated_at) VALUES (1, @started, @started);
+SET @relationship = LAST_INSERT_ID();
+INSERT INTO conversations (type, relationship_id, name, purpose, created_by, created_at, updated_at) VALUES
+    (2, @relationship, 'Cricket Fan App', 'Build one app where fans follow live scores, stats and highlights.', 1, @started, @started);
+SET @fan_app = LAST_INSERT_ID();
+
+-- Body type 5 is a note that nobody wrote.
+INSERT INTO messages (conversation_id, sender_member_id, body_type, body, created_at, updated_at) VALUES
+    (@fan_app, 1, 1, 'Welcome! We bring the live scores, Harbor Sports builds the app and Summit Digital adds the player stats.', @started, @started),
+    (@fan_app, NULL, 5, 'Harbor Sports joined', @started + INTERVAL 2 HOUR, @started + INTERVAL 2 HOUR),
+    (@fan_app, NULL, 5, 'Summit Digital joined', @started + INTERVAL 5 HOUR, @started + INTERVAL 5 HOUR),
+    (@fan_app, 9, 1, 'The first screens are ready. Live scores are at the top, polls and quizzes below.', @seed_time - INTERVAL 2 DAY, @seed_time - INTERVAL 2 DAY);
+INSERT INTO messages (conversation_id, sender_member_id, body, created_at, updated_at) VALUES
+    (@fan_app, 16, '@Willow Labs, which format will the live scores have? We need it for the stats.', @seed_time - INTERVAL 26 HOUR, @seed_time - INTERVAL 26 HOUR);
+SET @question = LAST_INSERT_ID();
+INSERT INTO messages (conversation_id, sender_member_id, reply_to_message_id, body, created_at, updated_at) VALUES
+    (@fan_app, 4, @question, 'JSON, like our fixtures API. I will send an example today.', @seed_time - INTERVAL 25 HOUR, @seed_time - INTERVAL 25 HOUR);
+INSERT INTO messages (conversation_id, sender_member_id, category, body, created_at, updated_at) VALUES
+    (@fan_app, 18, 2, 'Two players are missing from the scores we received.', @seed_time - INTERVAL 24 HOUR, @seed_time - INTERVAL 24 HOUR);
+SET @older = LAST_INSERT_ID();
+INSERT INTO messages (conversation_id, sender_member_id, body_type, body, created_at, updated_at) VALUES
+    (@fan_app, NULL, 5, 'Cedar Media joined', @added, @added),
+    (@fan_app, 26, 1, 'Happy to be here. We will add short video highlights after every match.', @seed_time - INTERVAL 2 HOUR, @seed_time - INTERVAL 2 HOUR);
+INSERT INTO messages (conversation_id, sender_member_id, body, created_at, updated_at) VALUES
+    (@fan_app, 1, 'Great! @Cedar Media, can you show us the first clips on Friday?', @seed_time - INTERVAL 1 HOUR, @seed_time - INTERVAL 1 HOUR);
+SET @clips = LAST_INSERT_ID();
+
+INSERT INTO relationship_companies
+    (relationship_id, company_id, status, asked_by, project_id, hidden_to_message_id, joined_at, created_at, updated_at)
+VALUES
+    (@relationship, 1, 'joined', NULL, 5, 0, @started, @started, @started),
+    (@relationship, 2, 'joined', 1, 7, 0, @started + INTERVAL 2 HOUR, @started, @started + INTERVAL 2 HOUR),
+    (@relationship, 3, 'joined', 1, 8, 0, @started + INTERVAL 5 HOUR, @started, @started + INTERVAL 5 HOUR),
+    (@relationship, 4, 'joined', 1, 9, @older, @added, @added, @added);
+
+-- C2E3 is an admin for Harbor Sports.
+INSERT INTO conversation_participants
+    (conversation_id, member_id, is_admin, hidden_to_message_id, created_at, updated_at)
+SELECT @fan_app, m.id, m.id = 9, side.hidden_to_message_id, side.joined_at, side.joined_at
+FROM company_members m
+JOIN relationship_companies side ON side.relationship_id = @relationship AND side.company_id = m.company_id
+WHERE m.id IN (1, 2, 4, 23, 6, 9, 10, 13, 15, 16, 18, 26, 27, 28);
+
+-- Naming a company mentions its people in the chat.
+INSERT INTO message_mentions (message_id, member_id, created_at, updated_at)
+SELECT message.id, m.id, message.created_at, message.created_at
+FROM conversation_participants p
+JOIN company_members m ON m.id = p.member_id
+JOIN messages message ON message.id = CASE m.company_id WHEN 1 THEN @question WHEN 4 THEN @clips END
+WHERE p.conversation_id = @fan_app
+ORDER BY message.id, m.id;
 
 -- Start existing members at the current end of each conversation.
 UPDATE conversation_participants AS p

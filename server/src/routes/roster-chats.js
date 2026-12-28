@@ -4,8 +4,8 @@ import { GROUP, PROJECT_TEAM } from '../services/conversation-types.js';
 import { publishMessagingEvent } from '../services/messaging-events.js';
 import { activeParticipants, addMembers, groupDetails, GROUP_DETAILS_ERROR } from '../services/participants.js';
 
-// Teams and projects have one chat each and follow the same rules. A roster here is either one,
-// or a group shared with another company, whose list and invitations live elsewhere.
+// Teams, projects and relationships have one chat each. A roster is any of them, with the people who can be in its chat.
+// These two follow the same rules. Relationships have more of their own, in relationships.js.
 const KINDS = {
   team: {
     table: 'teams', memberTable: 'team_members', key: 'team_id', active: 'AND r.deleted_at IS NULL',
@@ -17,7 +17,7 @@ const KINDS = {
   },
 };
 
-function check(condition, message, status = 400) {
+export function check(condition, message, status = 400) {
   if (!condition) throw Object.assign(new Error(message), { status });
 }
 
@@ -28,7 +28,7 @@ export function sendCheckErrors(err, req, res, next) {
 }
 
 // Someone outside the chat learns that it exists, but not its ID, details or, unless they manage it, who is in it.
-export function presentRoster({ chatId, chat, members, ...roster }) {
+export function presentRoster({ chatId, chat, members, hiddenTo, ...roster }) {
   const showChat = roster.in_chat || roster.can_manage;
   return {
     ...roster,
@@ -49,9 +49,9 @@ async function findRoster(db, me, value, { noun, hold, load }) {
 }
 
 // Adding, removing and appointing people. `rules` says how to load and hold a roster, where its admins
-// are kept, and how to name things. `lead` is only for kinds that have one.
+// are kept, and how to name things. `lead` is only for kinds that have one. `alone` allows a chat with one person.
 export function memberRoutes(router, rules) {
-  const { noun, lead, people, load, setAdmin } = rules;
+  const { noun, lead, people, alone, load, setAdmin } = rules;
 
   // Changes one person at a time, so two managers never overwrite each other's choices.
   async function changeMember(req, res, change) {
@@ -79,12 +79,12 @@ export function memberRoutes(router, rules) {
     check(typeof add === 'boolean', 'Choose whether to add or remove this person.');
     if (add === target.in_chat) return;
     await db.query('SELECT id FROM conversations WHERE id = CAST(? AS UNSIGNED) FOR UPDATE', [roster.chatId]);
-    if (add) return addMembers(db, roster.chatId, [target.id]);
+    if (add) return addMembers(db, roster.chatId, [target.id], roster.hiddenTo);
 
     check(target.id !== req.member.id, 'You can’t remove yourself.');
     check(!target.is_leader, `The ${lead} can’t be removed.`);
     check(!target.is_owner, 'The company owner can’t be removed.');
-    check(inChat.length > 2, `A ${noun} chat needs at least two people.`);
+    check(alone || inChat.length > 2, `A ${noun} chat needs at least two people.`);
     await setAdmin(db, roster, target.id, false);
     await db.query(
       'DELETE FROM conversation_participants WHERE conversation_id = CAST(? AS UNSIGNED) AND member_id = CAST(? AS UNSIGNED)',

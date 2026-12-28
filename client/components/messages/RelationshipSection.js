@@ -1,135 +1,167 @@
 'use client';
 
-import Link from 'next/link';
 import { useContext, useState } from 'react';
-import { DemoMemberContext, post, useApi } from '@/lib/api';
-import { useLiveData } from '@/lib/useLiveData';
-import { Actions, alwaysIncluded, Checklist, Picker, RosterForm, Status, useData, youFirst } from './groupForms';
-import { inChat, useRosters } from './RosterMembers';
-import { RosterDetails } from './RosterSection';
+import { DemoMemberContext } from '@/lib/api';
+import { byCompany } from '@/lib/companies';
+import { useSave } from '@/lib/useSave';
+import { Actions, alwaysIncluded, Checklist, PEOPLE, Picker, Status, useData, youFirst } from './groupForms';
+import { useRosters } from './RosterMembers';
 import { Facts, madeBy, TickBar, TickList } from './TickList';
 import styles from './messages.module.css';
 
-const CONNECTED = 3;
-const CONNECTION_EVENTS = ['ready', 'invitation.changed'];
+const COMPANIES = {
+  title: 'Companies', all: 'All companies', unit: 'companies', search: 'Search companies', none: 'No company matches',
+};
 
-// Invitations to answer come first, then the groups, then invitations the other company still has to answer.
-const order = ({ status, outgoing }) => (status === 'active' ? 1 : outgoing ? 2 : 0);
+const OUR_PEOPLE = { ...PEOPLE, title: 'Your people' };
 
-function describeGroup(group) {
-  const { status, outgoing, partner, in_chat } = group;
-  if (status === 'pending') {
-    return { text: outgoing ? `Waiting for ${partner} · View details` : `Invitation from ${partner} · Answer`, enabled: true };
-  }
-  if (in_chat) return { text: `${partner} · ${inChat(group)} in chat · View details`, enabled: true };
-  return { text: `${partner} · You’re not in this chat` };
+const withStatus = ({ companies }, wanted) => companies.filter(({ status }) => status === wanted);
+
+function describe(relationship) {
+  if (relationship.status === 'invited') return `${relationship.started_by} invites you · Answer`;
+  const joined = withStatus(relationship, 'joined');
+  const people = joined.reduce((sum, company) => sum + company.people, 0);
+  return `${joined.length} ${joined.length === 1 ? 'company' : 'companies'} · ${people} in chat · View details`;
 }
 
-function describeCompany({ name }, connection) {
-  if (connection?.status === CONNECTED) return { name: `New group with ${name}`, text: 'Create', enabled: true };
-  if (!connection) return { name, text: 'Not connected yet' };
-  return { name, text: connection.outgoing ? 'Connection invitation sent' : 'Wants to connect with you' };
+// The owner and, with a project, its people.
+function startWith(people, projects, projectId = '') {
+  const team = projects.find(({ id }) => id === projectId)?.members ?? [];
+  return {
+    projectId,
+    ids: people.filter(({ id, is_owner }) => is_owner || team.some((member) => member.id === id)).map(({ id }) => id),
+  };
 }
 
-// Cancelling, declining and accepting all go to the same place.
-function useInvitation(group) {
-  const api = useApi();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  async function answer(body, done) {
-    setBusy(true);
-    setError('');
-    try {
-      await done(await api(`/relationships/${group.relationship_id}/projects/${group.id}`, post(body)));
-    } catch (err) {
-      setError(err.message);
-      setBusy(false);
-    }
-  }
-  return { answer, busy, error };
-}
-
-function SentInvitation({ group, onDone }) {
-  const { answer, busy, error } = useInvitation(group);
+// Who joins from this company, and the project that the work belongs to, if any.
+function OurSide({ people, projects, value, onChange, disabled }) {
+  const me = useContext(DemoMemberContext);
   return (
-    <>
-      <Facts items={[
-        ['Group name', group.name], ['Invited', group.partner], ['Purpose', group.purpose], ['Project', group.project],
-        ['Sent', madeBy(group.sent_at, group.sent_by)], ['Your people', group.invited_names.join(', ')],
-      ]} />
-      <p className={styles.formHint}>The chat starts when {group.partner}’s owner accepts and chooses their people.</p>
-      {error && <p className={styles.errorText} role="alert">{error}</p>}
-      <p className={styles.invitationActions}>
-        <button type="button" className={styles.ghostBtn} disabled={busy}
-          onClick={() => answer({ action: 'cancel' }, onDone)}>Cancel invitation</button>
-      </p>
-    </>
+    <div className={styles.side}>
+      {projects.length > 0 && (
+        <Picker label="Your project (optional)" none="No project" items={projects} value={value.projectId} disabled={disabled}
+          onChange={(id) => onChange(id ? startWith(people, projects, id) : { ...value, projectId: '' })} />
+      )}
+      <Checklist members={youFirst(people, me)} ids={value.ids} onChange={(ids) => onChange({ ...value, ids })}
+        disabled={disabled} locked={alwaysIncluded(people, me)} words={OUR_PEOPLE} />
+    </div>
   );
 }
 
-function ReceivedInvitation({ group, people, defaults, projects, onAccepted, onDone }) {
-  const me = useContext(DemoMemberContext);
-  const { answer, busy, error } = useInvitation(group);
-  const locked = alwaysIncluded(people, me);
-  const [ids, setIds] = useState(() => [...new Set([...Object.keys(locked), ...defaults])]);
-  const [projectId, setProjectId] = useState('');
+const toSend = ({ projectId, ids }) => ({ memberIds: ids, projectId: projectId || undefined });
+
+function StartForm({ companies, people, projects, project, onOpen, onCancel }) {
+  const { save, busy, error } = useSave();
+  const [name, setName] = useState('');
+  const [purpose, setPurpose] = useState('');
+  const [companyIds, setCompanyIds] = useState([]);
+  const [side, setSide] = useState(() => startWith(people, projects, project));
+
+  return (
+    <form className={styles.newGroup} aria-label="New relationship" onSubmit={(event) => {
+      event.preventDefault();
+      save('/relationships', { name, purpose, companyIds, ...toSend(side) }, onOpen);
+    }}>
+      <input className={styles.textInput} aria-label="Name" placeholder="Name of the project or work you share"
+        value={name} onChange={(event) => setName(event.target.value)} maxLength={255} required disabled={busy} />
+      <textarea className={`${styles.textInput} ${styles.purposeInput}`} aria-label="Purpose"
+        placeholder="What will you do together?" value={purpose} onChange={(event) => setPurpose(event.target.value)}
+        maxLength={2000} required disabled={busy} />
+      <div className={styles.sides}>
+        <Checklist members={companies} ids={companyIds} onChange={setCompanyIds} disabled={busy} words={COMPANIES} />
+        <OurSide people={people} projects={projects} value={side} onChange={setSide} disabled={busy} />
+      </div>
+      <p className={styles.formHint}>
+        Each company’s owner gets an invitation and chooses their own people. You can use the chat straight away.
+      </p>
+      {error && <p className={styles.errorText} role="alert">{error}</p>}
+      <Actions busy={busy} label={busy ? 'Starting…' : 'Start relationship'} onCancel={onCancel}
+        disabled={!name.trim() || !purpose.trim() || !companyIds.length} />
+    </form>
+  );
+}
+
+function AnswerForm({ invitation, people, projects, onOpen, onDecline }) {
+  const { save, busy, error } = useSave();
+  const [side, setSide] = useState(() => startWith(people, projects));
+  const { id, name, purpose, started_by, asked_at, asked_by, older_hidden } = invitation;
+  const answer = (body, done) => save(`/relationships/${id}/answer`, body, done);
 
   return (
     <>
       <Facts items={[
-        ['Group name', group.name], ['From', group.partner], ['Purpose', group.purpose], ['Their project', group.project],
-        ['Sent', madeBy(group.sent_at, group.sent_by)],
-        ['Joining', group.invited > 0 && `${group.invited} from ${group.partner}`],
+        ['Name', name],
+        ['Purpose', purpose],
+        ['Invited', `${madeBy(asked_at, asked_by)} from ${started_by}`],
+        ['In it now', withStatus(invitation, 'joined').map((company) => `${company.name} (${company.people})`).join(', ')],
+        ['Also invited', withStatus(invitation, 'invited').filter(({ own }) => !own).map((company) => company.name).join(', ')],
+        ['Older messages', older_hidden ? 'Hidden, until an owner who is in it shares them with you.' : 'You can read them all.'],
       ]} />
-      {group.project && (projects.length
-        ? <Picker label="Link it to one of your projects" items={projects} value={projectId} onChange={setProjectId} />
-        : <p className={styles.formHint}>You have no free project to link, so this can only be declined.</p>)}
       <form className={styles.newGroup} aria-label="Answer invitation" onSubmit={(event) => {
         event.preventDefault();
-        answer({ action: 'accept', memberIds: ids, projectId: projectId || undefined }, onAccepted);
+        answer({ accept: true, ...toSend(side) }, ({ conversation_id }) => onOpen({ id: conversation_id }));
       }}>
-        <Checklist members={youFirst(people, me)} ids={ids} onChange={setIds} disabled={busy} locked={locked} />
+        <OurSide people={people} projects={projects} value={side} onChange={setSide} disabled={busy} />
         {error && <p className={styles.errorText} role="alert">{error}</p>}
-        <Actions busy={busy} label={busy ? 'Saving…' : 'Accept'} disabled={Boolean(group.project) && !projectId}
-          cancel="Decline" onCancel={() => answer({ action: 'reject' }, onDone)} />
+        <Actions busy={busy} label={busy ? 'Saving…' : 'Join'} cancel="Decline"
+          onCancel={() => answer({ accept: false }, onDecline)} />
       </form>
     </>
   );
 }
 
-// Groups shared with another company. Starting one sends an invitation, because the other company's owner
-// has to agree and chooses their own people. Only owners start and answer.
-export default function RelationshipSection({ owner, onOpen, onLeave }) {
-  const api = useApi();
-  const me = useContext(DemoMemberContext);
-  const { rosters: groups, error, reload } = useRosters('relationships');
-  const { data: book, error: bookError } = useLiveData(owner ? '/relationships' : null, CONNECTION_EVENTS);
+function Details({ relationship }) {
+  const { chat, started_by, members, partners, can_manage, can_appoint } = relationship;
+  const present = [...members.filter((member) => member.in_chat), ...partners];
+  return (
+    <>
+      <Facts items={[
+        ['Name', chat.name],
+        ['Purpose', chat.purpose],
+        ['Started', `${madeBy(chat.created_at, chat.created_by)} from ${started_by}`],
+        ...byCompany(present, members[0].company_id).map(({ name, people }) => [name, people.map((person) => person.name).join(', ')]),
+        ['Invited', withStatus(relationship, 'invited').map(({ name }) => name).join(', ')],
+      ]} />
+      {can_manage && (
+        <p className={styles.formHint}>To change {can_appoint ? 'people or companies' : 'your people'}, open the chat.</p>
+      )}
+    </>
+  );
+}
+
+// Work shared with any number of other companies. Owners start one or answer an invitation, and everyone sees the details
+// of those they are in. `start` is the one to begin with, or "new", then with one of this company's projects as `project`.
+export default function RelationshipSection({ owner, start, project, onOpen }) {
+  const { rosters: relationships, error, reload } = useRosters('relationships');
+  const { rosters: projects, error: projectsError } = useRosters(owner ? 'projects' : null);
   const { data: people, error: peopleError } = useData(owner ? '/members/all' : null);
-  const [chosen, setChosen] = useState(null);
+  const { data: companies, error: companiesError } = useData(owner ? '/relationships/companies' : null);
+  const [chosen, setChosen] = useState(start);
 
-  const problem = error || bookError || peopleError;
-  if (!groups || (owner && !(book && people))) return <Status loading={!problem} error={problem} />;
+  const problem = error || projectsError || peopleError || companiesError;
+  const ready = relationships && (!owner || (projects && people && companies));
+  if (!ready) return <Status loading={!problem} error={problem} />;
 
-  const connection = (companyId) => book.relationships.find((item) => item.partner === companyId);
-  const companies = owner ? book.companies : [];
-  const rows = [
-    ...[...groups].sort((a, b) => order(a) - order(b))
-      .map((group) => ({ id: `group-${group.id}`, name: group.name, ...describeGroup(group) })),
-    ...companies.map((company) => ({ id: `company-${company.id}`, ...describeCompany(company, connection(company.id)) }))
-      .sort((a, b) => Boolean(b.enabled) - Boolean(a.enabled)),
-  ];
   const failed = problem && <p className={styles.errorText} role="alert">{problem}</p>;
-  // Live changes can leave the chosen row with nothing to show, such as after an invitation is withdrawn.
+  const rowsWith = (status) => relationships.filter((item) => item.status === status)
+    .map((item) => ({ id: item.id, name: item.name, text: describe(item), enabled: true }));
+  const rows = [
+    ...rowsWith('invited'),
+    ...(owner ? [{
+      id: 'new', name: 'New relationship', text: companies.length ? 'Create' : 'No other company yet', enabled: companies.length > 0,
+    }] : []),
+    ...rowsWith('joined'),
+  ];
+  // Live changes can take the chosen one away, such as an invitation that is withdrawn.
   const row = rows.find(({ id, enabled }) => id === chosen && enabled);
   if (!row) {
     return (
       <>
         {failed}
-        {rows.length > 0 && <TickList label="Your shared groups" rows={rows} onPick={setChosen} />}
-        {!owner && <p className={styles.formHint}>Only your company owner can start a group with another company.</p>}
-        {companies.some(({ id }) => connection(id)?.status !== CONNECTED) && (
+        {rows.length > 0 && <TickList label="Your relationships" rows={rows} onPick={setChosen} />}
+        {!owner && (
           <p className={styles.formHint}>
-            To connect with another company, <Link className={styles.dialogLink} href="/relationships" onClick={onLeave}>open Relationships</Link>.
+            {!rows.length && 'You’re not in a relationship yet. '}Only your company owner can start one.
           </p>
         )}
       </>
@@ -137,47 +169,24 @@ export default function RelationshipSection({ owner, onOpen, onLeave }) {
   }
 
   const back = () => setChosen(null);
-  const group = groups.find(({ id }) => `group-${id}` === chosen);
-  const company = companies.find(({ id }) => `company-${id}` === chosen);
-  const defaults = (relationshipId) => book.relationships.find(({ id }) => id === relationshipId)?.memberIds ?? [];
-  let content;
-  if (company) {
-    const { id: relationshipId } = connection(company.id);
-    content = (
-      <RosterForm key={company.id} members={people} initial={defaults(relationshipId)} minimum={1} defaultName="" defaultPurpose=""
-        hint={`${company.name}’s owner gets an invitation and chooses their own people.`}
-        label="Send invitation" busyLabel="Sending…"
-        send={({ name, purpose, memberIds }) => api('/relationships', post({
-          partnerId: company.id, memberIds: [me, ...memberIds], groups: [{ name, purpose }],
-        }))}
-        onCreated={async ({ id }) => {
-          await reload();
-          setChosen(`group-${id}`);
-        }} onCancel={back} />
-    );
-  } else if (group.status === 'active') {
-    content = <RosterDetails kind="relationships" roster={group} />;
-  } else if (group.outgoing) {
-    content = <SentInvitation key={group.id} group={group} onDone={back} />;
-  } else {
-    const taken = book.links.filter((link) => link.relationship_id === group.relationship_id).map((link) => link.local_project_id);
-    content = (
-      <ReceivedInvitation key={group.id} group={group} people={people} defaults={defaults(group.relationship_id)}
-        projects={book.projects.filter(({ id }) => !taken.includes(id))}
-        onAccepted={({ conversationId }) => onOpen({ id: conversationId })} onDone={back} />
-    );
-  }
-
+  const picked = relationships.find(({ id }) => id === chosen);
   return (
     <>
       <TickBar name={row.name} onUntick={back}>
-        {group?.in_chat && (
+        {picked?.in_chat && (
           <button type="button" className={styles.primaryBtn}
-            onClick={() => onOpen({ id: group.conversation_id })}>Open chat</button>
+            onClick={() => onOpen({ id: picked.conversation_id })}>Open chat</button>
         )}
       </TickBar>
       {failed}
-      {content}
+      {!picked && (
+        <StartForm companies={companies} people={people} projects={projects} project={project} onOpen={onOpen} onCancel={back} />
+      )}
+      {picked?.status === 'invited' && (
+        <AnswerForm key={picked.id} invitation={picked} people={people} projects={projects} onOpen={onOpen}
+          onDecline={() => { reload(); back(); }} />
+      )}
+      {picked?.status === 'joined' && <Details relationship={picked} />}
     </>
   );
 }

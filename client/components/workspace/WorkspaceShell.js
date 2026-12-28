@@ -35,6 +35,11 @@ const DEMO_MEMBERS = [
   { id: '20', name: 'C3E6', role: 'Designer' },
   { id: '21', name: 'C3E7', role: 'Developer' },
   { id: '22', name: 'C3E8', role: 'Developer' },
+  { id: '26', name: 'C4E1', role: 'Owner' },
+  { id: '27', name: 'C4E2', role: 'Video lead' },
+  { id: '28', name: 'C4E3', role: 'Developer' },
+  { id: '29', name: 'C4E4', role: 'Video Editor' },
+  { id: '30', name: 'C4E5', role: 'Developer' },
 ];
 
 const DEMO_KEY = 'office-chat-v2-demo-member';
@@ -61,7 +66,7 @@ export default function WorkspaceShell({ children }) {
   const inbox = useInbox(memberId);
   const [drawer, setDrawer] = useState(false);
   const [query, setQuery] = useState('');
-  const [creating, setCreating] = useState(false); // True, or the option and project to start New group with.
+  const [creating, setCreating] = useState(false); // True, or what New group starts with: "section", "id", "project".
   const searchRef = useRef(null);
   const router = useRouter();
   const current = DEMO_MEMBERS.find(member => member.id === memberId);

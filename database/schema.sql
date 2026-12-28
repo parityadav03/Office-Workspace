@@ -271,14 +271,48 @@ CREATE TABLE member_past_timings (
     FOREIGN KEY (shift_id) REFERENCES shifts (id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+-- A place where companies work on something together. Its chat has the name and purpose.
+CREATE TABLE relationships (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    -- The company that started it. Its owner decides which companies are in it.
+    company_id BIGINT UNSIGNED NOT NULL,
+    closed_at TIMESTAMP NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- A company has a row while it is suggested, invited or in the relationship, or after it declined.
+CREATE TABLE relationship_companies (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    relationship_id BIGINT UNSIGNED NOT NULL,
+    company_id BIGINT UNSIGNED NOT NULL,
+    status ENUM('suggested','invited','joined','declined') NOT NULL,
+    -- Who suggested or invited it.
+    asked_by BIGINT UNSIGNED NULL,
+    -- The company's own project that this work belongs to, if any.
+    project_id BIGINT UNSIGNED NULL,
+    -- Messages up to this ID came before the company and are hidden from its people. 0 hides nothing.
+    -- Empty for a company that was added later and hasn't joined yet.
+    hidden_to_message_id BIGINT UNSIGNED NULL,
+    joined_at TIMESTAMP NULL,
+    created_at TIMESTAMP NULL,
+    updated_at TIMESTAMP NULL,
+    UNIQUE (relationship_id, company_id),
+    FOREIGN KEY (relationship_id) REFERENCES relationships (id) ON DELETE CASCADE,
+    FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE RESTRICT,
+    FOREIGN KEY (asked_by) REFERENCES company_members (id) ON DELETE SET NULL,
+    FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
 CREATE TABLE conversations (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    -- Type: 1 Direct, 2 Group, 4 Project Team. Types 3 and 5 are retired. Shared groups use 2 with relationship_id.
+    -- Type: 1 Direct, 2 Group, 4 Project Team. Types 3 and 5 are retired.
     type TINYINT UNSIGNED NOT NULL,
     project_id BIGINT UNSIGNED NULL,
-    -- Set on a team's chat, which is a type 2 group. A team has at most one.
+    -- Set on the chat of a team or a relationship, which is a type 2 group. Each has at most one.
     team_id BIGINT UNSIGNED NULL UNIQUE,
-    relationship_id BIGINT UNSIGNED NULL,
+    relationship_id BIGINT UNSIGNED NULL UNIQUE,
     name VARCHAR(255) NULL,
     purpose TEXT NULL,
     created_by BIGINT UNSIGNED NULL,
@@ -287,7 +321,7 @@ CREATE TABLE conversations (
     -- One internal chat (type 4) per project. Retired types can name a project too, so they don't count.
     UNIQUE KEY one_chat_per_project ((IF(type = 4, project_id, NULL))),
     FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE,
-    FOREIGN KEY (relationship_id) REFERENCES company_relationships (id) ON DELETE RESTRICT,
+    FOREIGN KEY (relationship_id) REFERENCES relationships (id) ON DELETE RESTRICT,
     FOREIGN KEY (created_by) REFERENCES company_members (id) ON DELETE SET NULL,
     FOREIGN KEY (team_id) REFERENCES teams (id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
@@ -296,9 +330,11 @@ CREATE TABLE conversation_participants (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     conversation_id BIGINT UNSIGNED NOT NULL,
     member_id BIGINT UNSIGNED NOT NULL,
-    -- Admins of a shared group. Teams and projects keep theirs in team_members and project_members.
+    -- Admins in a relationship, each for their own company. Teams and projects keep theirs in team_members and project_members.
     is_admin TINYINT(1) NOT NULL DEFAULT 0,
     last_read_message_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    -- Messages up to this ID are hidden, as relationship_companies says for the person's company. 0 hides nothing.
+    hidden_to_message_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
     created_at TIMESTAMP NULL,
     updated_at TIMESTAMP NULL,
     UNIQUE (conversation_id, member_id),
@@ -312,11 +348,11 @@ CREATE TABLE messages (
     sender_member_id BIGINT UNSIGNED NULL,
     -- Category: 1 Normal, 2 Issue, 3 Error, 4 Suggestion.
     category TINYINT UNSIGNED NOT NULL DEFAULT 1,
-    -- Body type: 1 Plain, 2 Rich text, 3 Code, 4 Link.
+    -- Body type: 1 Plain, 2 Rich text, 3 Code, 4 Link, 5 Note. A note has no sender, such as "Harbor Sports joined".
     body_type TINYINT UNSIGNED NOT NULL DEFAULT 1,
     reply_to_message_id BIGINT UNSIGNED NULL,
     body TEXT NOT NULL,
-    -- When an issue or error in a project chat or shared group was marked as resolved, and by whom.
+    -- When an issue or error in a project or relationship chat was marked as resolved, and by whom.
     -- Empty while it is open.
     resolved_at TIMESTAMP NULL,
     resolved_by BIGINT UNSIGNED NULL,
@@ -349,38 +385,4 @@ CREATE TABLE message_mentions (
     UNIQUE (message_id, member_id),
     FOREIGN KEY (message_id) REFERENCES messages (id) ON DELETE CASCADE,
     FOREIGN KEY (member_id) REFERENCES company_members (id) ON DELETE CASCADE
-) ENGINE=InnoDB;
-
-CREATE TABLE project_collaborations (
-    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    relationship_id BIGINT UNSIGNED NOT NULL,
-    source_project_id BIGINT UNSIGNED NULL,
-    source_group_id BIGINT UNSIGNED NULL,
-    target_project_id BIGINT UNSIGNED NULL,
-    requested_by BIGINT UNSIGNED NOT NULL,
-    invited_member_ids JSON NULL,
-    name VARCHAR(255) NOT NULL,
-    -- Copied to the chat when the invitation is accepted.
-    purpose TEXT NULL,
-    status ENUM('pending','active','rejected','cancelled','disconnected') NOT NULL DEFAULT 'pending',
-    conversation_id BIGINT UNSIGNED NULL UNIQUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (relationship_id) REFERENCES company_relationships(id),
-    FOREIGN KEY (source_group_id) REFERENCES conversations(id),
-    FOREIGN KEY (source_project_id) REFERENCES projects(id),
-    FOREIGN KEY (target_project_id) REFERENCES projects(id),
-    FOREIGN KEY (requested_by) REFERENCES company_members(id),
-    FOREIGN KEY (conversation_id) REFERENCES conversations(id)
-) ENGINE=InnoDB;
-
-CREATE TABLE collaboration_activity (
-    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    collaboration_id BIGINT UNSIGNED NOT NULL,
-    actor_id BIGINT UNSIGNED NOT NULL,
-    action VARCHAR(32) NOT NULL,
-    details JSON NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (collaboration_id) REFERENCES project_collaborations(id),
-    FOREIGN KEY (actor_id) REFERENCES company_members(id)
 ) ENGINE=InnoDB;

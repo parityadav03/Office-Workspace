@@ -198,38 +198,36 @@ function Groups({ conversations }) {
   );
 }
 
-function partnerStatus({ status, outgoing }) {
-  if (status === 3) return 'Connected';
-  return outgoing ? 'Invitation sent' : 'Waiting for your answer';
-}
-
-// Only owners may see which companies are connected. Employees see the shared groups they belong to.
-function Relationships({ owner, conversations }) {
-  const { data, loading, error } = useData(owner ? '/relationships' : null);
-  const shared = (conversations.data ?? []).filter((item) => item.relationship);
-  const partners = data?.relationships ?? [];
+// The ones this person is in and, for an owner, invitations to answer.
+function Relationships({ owner }) {
+  const { setCreating } = useContext(InboxContext);
+  const { data = [], loading, error } = useData('/relationships/chats');
+  const open = (id) => setCreating({ section: 'relationship', id });
 
   return (
-    <Box id="relationships" icon="link" title="Relationships"
-      summary={owner ? count(partners.length, 'company', 'companies') : count(shared.length, 'shared group', 'shared groups')}
-      loading={loading || conversations.loading} error={error || conversations.error}>
-      {owner && !partners.length && <p>No partner companies yet. Connect one to share group chats.</p>}
-      {!owner && !shared.length && (
-        <p>No shared groups yet. If you’re added to a group with another company, it will appear here.</p>
+    <Box id="relationships" icon="link" title="Relationships" summary={count(data.length, 'relationship', 'relationships')}
+      loading={loading} error={error}>
+      {!data.length && (
+        <p>
+          {owner ? 'None yet. Start one to work with other companies in one chat.'
+            : 'None yet. When your company adds you to work it shares with others, it will appear here.'}
+        </p>
       )}
       <ul className={styles.rows}>
-        {partners.map((item) => (
-          <li key={item.id}>
-            <span className={styles.name}>{data.companies.find(({ id }) => id === item.partner)?.name}</span>
-            <span className={styles.status}>{partnerStatus(item)}</span>
+        {data.map(({ id, name, status, conversation_id }) => (status === 'joined' ? (
+          <ChatRow key={id} chat={{ id: conversation_id, name }} />
+        ) : (
+          <li key={id}>
+            <span className={styles.name}>{name}</span>
+            <button type="button" className={styles.action} aria-label={`Answer invitation to ${name}`}
+              onClick={() => open(id)}>Answer invitation</button>
           </li>
-        ))}
-        {shared.map((item) => <ChatRow key={`chat-${item.id}`} chat={item} />)}
+        )))}
       </ul>
       {owner && (
-        <Link className={`${styles.action} ${styles.footer}`} href="/relationships">
-          {partners.length ? 'Manage relationships' : 'Connect a company'}
-        </Link>
+        <button type="button" className={`${styles.action} ${styles.footer}`} onClick={() => open('new')}>
+          New relationship
+        </button>
       )}
     </Box>
   );
@@ -254,7 +252,7 @@ export default function NewUserHome({ me }) {
         </div>
         <div>
           <Teams chat={chat} />
-          <Relationships owner={me.is_owner} conversations={conversations} />
+          <Relationships owner={me.is_owner} />
         </div>
       </div>
     </div>

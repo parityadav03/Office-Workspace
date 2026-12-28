@@ -5,7 +5,7 @@ import { DemoMemberContext } from '@/lib/api';
 import { IconCheck } from './icons';
 import styles from './messages.module.css';
 
-// Anyone in a project chat or shared group can mark an issue or error as resolved, or reopen it.
+// Anyone in a project or relationship chat can mark an issue or error as resolved, or reopen it.
 export default function Resolution({ message, onToggle }) {
   const me = useContext(DemoMemberContext);
   const [busy, setBusy] = useState(false);

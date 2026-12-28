@@ -15,7 +15,7 @@ const PAGES = [
   { href: '/', title: 'Home', link: 'Home', icon: 'home', hint: 'Your starting page' },
   { href: '/projects', title: 'Projects', link: 'Browse projects', icon: 'folder', hint: 'Your projects and their details' },
   { href: '/relationships', title: 'Relationships', link: 'Manage relationships', icon: 'link',
-    hint: 'Connect companies and manage shared groups', ownerOnly: true },
+    hint: 'Work you share with other companies', ownerOnly: true },
 ];
 
 const INVITATION_EVENTS = ['ready', 'invitation.changed'];
@@ -120,7 +120,7 @@ export function Sidebar({ open, owner, onNewGroup }) {
   const pathname = usePathname();
   const address = `${pathname}?${useSearchParams()}`;
   const chatId = useOpenChatId();
-  // Invitations from other companies that wait for this owner's answer.
+  // Invitations and suggestions that wait for this owner's answer.
   const { data: waiting } = useLiveData(owner ? '/relationships/waiting' : null, INVITATION_EVENTS);
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState('');
@@ -190,7 +190,7 @@ export function Sidebar({ open, owner, onNewGroup }) {
             !creating && (pathname === href || pathname.startsWith(`${href}/`)) ? 'page' : undefined
           }>
             <NavIcon name={icon} />{link}
-            {href === '/relationships' && <Badge count={waiting?.count} what="waiting invitation" />}
+            {href === '/relationships' && <Badge count={waiting?.count} what="waiting request" />}
           </NavLink>
         ))}
       </div>

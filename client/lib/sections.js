@@ -3,7 +3,7 @@ export const SECTIONS = [
   { key: 'coworkers', label: 'Coworkers', hint: 'One-to-one chats and groups with coworkers' },
   { key: 'teams', label: 'Teams', hint: 'One chat for each of your teams' },
   { key: 'projects', label: 'Projects', hint: 'One chat for each of your projects' },
-  { key: 'relationships', label: 'Relationships', hint: 'Groups shared with another company' },
+  { key: 'relationships', label: 'Relationships', hint: 'Work shared with other companies' },
 ];
 
 export function sectionOf({ type, team, relationship }) {

@@ -92,10 +92,11 @@ export default function ChatWindow({ conversation }) {
   const passedAlert = useRef(null); // An alert this person has answered, so it no longer holds the list.
   const quoted = useRef(null); // The original of a quote to go to, once it is loaded.
   const loadScope = useRef(null); // What is loaded for the current filter. Aborted when the filter changes.
-  const { id, type } = conversation;
+  const { id, type, older_hidden: olderHidden } = conversation;
   const shared = conversation.relationship;
   const canResolve = type === 'project_team' || shared;
   const liveMessageEvent = `${type}.message`;
+  const firstId = messages[0]?.id;
   const lastId = messages[messages.length - 1]?.id;
   const filterQuery = show === 'all' ? '' : `&kind=${show}`;
   // The first unread message that mentions this person or replies to them.
@@ -146,6 +147,7 @@ export default function ChatWindow({ conversation }) {
           scope.loaded = true;
           scope.oldestId = newest.hasMore ? newest.messages[0].id : null;
           update = () => newest;
+          if (!signal.aborted) setLoadingOlder(false); // Starting over can interrupt it.
         }
         if (signal.aborted) return;
         const late = scope.log.slice(seen);
@@ -179,7 +181,7 @@ export default function ChatWindow({ conversation }) {
       clearTimeout(timer);
       for (const [event, handler] of listeners) messagingEvents.removeEventListener(event, handler);
     };
-  }, [id, api, liveMessageEvent, messagingEvents, show, filterQuery]);
+  }, [id, api, liveMessageEvent, messagingEvents, show, filterQuery, olderHidden]);
 
   const findMessage = (messageId) => listRef.current.querySelector(`[data-id="${messageId}"]`);
 
@@ -203,7 +205,7 @@ export default function ChatWindow({ conversation }) {
   });
 
   // Before paint, so quick arrivals aren't mistaken for the reader scrolling up.
-  useLayoutEffect(() => { keepUp(); }, [lastId, alertId, sentId]);
+  useLayoutEffect(() => { keepUp(); }, [firstId, lastId, alertId, sentId]);
 
   // The list gets shorter when the composer grows, for example to show who can be mentioned.
   useLayoutEffect(() => {
@@ -296,6 +298,7 @@ export default function ChatWindow({ conversation }) {
       if (scope.signal.aborted) return;
       const late = scope.log.slice(seen);
       scope.oldestId = older.hasMore ? older.messages[0].id : null;
+      followLatest.current = false; // The reader wants to see the older ones now.
       setHistory((previous) => late.reduce((history, message) => place(history, message, scope), {
         messages: [...older.messages, ...previous.messages], hasMore: older.hasMore,
       }));
@@ -348,7 +351,7 @@ export default function ChatWindow({ conversation }) {
     if (!log.slice(seen).some((item) => item.id === messageId)) announce('message.changed', message);
   }
 
-  const subtitle = conversation.team ? 'Team chat' : SUBTITLE[type] || 'Conversation';
+  const subtitle = (conversation.team && 'Team chat') || (shared && 'Relationship chat') || SUBTITLE[type] || 'Conversation';
   const filter = describeFilter(show, canResolve);
 
   return (
@@ -365,7 +368,6 @@ export default function ChatWindow({ conversation }) {
             <div className={styles.chatTitle}>{conversation.name}</div>
             <div className={styles.chatSub}>{subtitle}</div>
           </div>
-          {shared && <span className={styles.tag}>Relationship</span>}
           <button type="button" className={`${styles.ghostBtn} ${styles.detailsToggle}`} aria-expanded={showDetails}
             aria-controls="chat-details" onClick={() => setShowDetails(true)}>Details</button>
         </header>
@@ -384,6 +386,11 @@ export default function ChatWindow({ conversation }) {
           {refreshError && <p className={styles.errorText} role="alert">{refreshError}</p>}
           {!loading && !historyError && !refreshError && !hasMore && messages.length === 0 && (
             <p className={styles.emptyText}>{filter.none}</p>
+          )}
+          {olderHidden && !loading && !hasMore && (
+            <p className={styles.note}>
+              Messages from before your company joined are hidden. Another company’s owner can share them.
+            </p>
           )}
           {hasMore && (
             <button className={styles.linkBtn} onClick={loadOlder} disabled={loadingOlder}>

@@ -11,11 +11,11 @@ const SECTIONS = [
   { key: 'coworkers', label: 'Coworkers', hint: 'Pick the people yourself' },
   { key: 'team', label: 'Team', hint: 'Open or create a team chat' },
   { key: 'project', label: 'Project', hint: 'Open or create a project chat' },
-  { key: 'relationship', label: 'Relationship', hint: 'Open or start a shared group' },
+  { key: 'relationship', label: 'Relationship', hint: 'Work with other companies' },
 ];
 
 // Fills the message area. The options stay in a row and the chosen one expands below them.
-// `start` may name the option, and the team or project in it, to begin with.
+// `start` may name the option, and the team, project or relationship in it, to begin with.
 export default function NewGroupPage({ start, owner, onClose, onCreated }) {
   const [section, setSection] = useState(start.section ?? null);
   const [roster, setRoster] = useState(start.id ?? null);
@@ -45,7 +45,9 @@ export default function NewGroupPage({ start, owner, onClose, onCreated }) {
         {section === 'coworkers' && <NewGroupForm onCreated={onCreated} onCancel={onClose} />}
         {section === 'team' && <RosterSection kind="teams" start={roster} onOpen={onCreated} />}
         {section === 'project' && <RosterSection kind="projects" start={roster} onOpen={onCreated} />}
-        {section === 'relationship' && <RelationshipSection owner={owner} onOpen={onCreated} onLeave={onClose} />}
+        {section === 'relationship' && (
+          <RelationshipSection owner={owner} start={roster} project={start.project} onOpen={onCreated} />
+        )}
       </section>
     </div>
   );

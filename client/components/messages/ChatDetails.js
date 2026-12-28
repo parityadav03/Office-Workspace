@@ -2,15 +2,19 @@
 
 import Link from 'next/link';
 import { useCallback, useContext, useEffect, useState } from 'react';
-import { DemoMemberContext, InboxContext, OwnerContext, useApi } from '@/lib/api';
+import { DemoMemberContext, InboxContext, useApi } from '@/lib/api';
+import { byCompany } from '@/lib/companies';
 import { avatarColor, initials } from '@/lib/format';
 import { sectionOf } from '@/lib/sections';
 import { IconBack, IconShield } from './icons';
+import RelationshipTools, { CompanyActions, EditDetails } from './RelationshipTools';
 import { MembersPanel, ROSTERS, useRosters } from './RosterMembers';
 import styles from './messages.module.css';
 
 const FIRST_MEMBERS = 4;
 const FIRST_PER_COMPANY = 3;
+
+const shortDate = (date) => new Date(date).toLocaleDateString([], { day: 'numeric', month: 'short' });
 
 const FILTERS = [
   { key: 'all', label: 'All messages' },
@@ -57,22 +61,40 @@ export function useDetails({ id, last_message_id }) {
   return { details, error, reload };
 }
 
-function About({ conversation, section, details }) {
-  const owner = useContext(OwnerContext);
-  const { purpose, partner, project_id } = details ?? {};
+function sharedBy({ companies, started_by }) {
+  const joined = companies.filter(({ status }) => status === 'joined').length;
+  return `${joined > 1 ? `Shared by ${joined} companies` : 'No other company has joined yet'} · Started by ${started_by}`;
+}
+
+// Only the owner who started a relationship can change its name and purpose here.
+function About({ conversation, section, details, roster, onChange }) {
+  const [editing, setEditing] = useState(false);
+  const { purpose, project_id } = details ?? {};
   let text = 'Only people in this chat can see it.';
   if (section === 'projects') text = 'Team discussion for this project. Only project members can see it.';
+  else if (section === 'relationships') text = roster && sharedBy(roster);
   else if (conversation.type === 'direct') text = 'One-to-one chat. Only the two of you can see it.';
-  else if (partner) text = `Group shared with ${partner}. ${text}`;
 
   return (
     <section className={styles.infoSection}>
-      <h3 className={styles.infoLabel}>About</h3>
-      <p className={styles.infoTitle}>{conversation.name}</p>
-      {purpose && <p className={styles.infoText}>{purpose}</p>}
+      <h3 className={styles.infoLabel}>
+        About
+        {roster?.can_run && !editing && (
+          <button type="button" className={styles.infoLink} aria-label="Edit name and purpose" onClick={() => setEditing(true)}>
+            Edit
+          </button>
+        )}
+      </h3>
+      {editing && roster?.can_run
+        ? <EditDetails relationship={roster} onChange={onChange} onDone={() => setEditing(false)} />
+        : (
+          <>
+            <p className={styles.infoTitle}>{conversation.name}</p>
+            {purpose && <p className={styles.infoText}>{purpose}</p>}
+          </>
+        )}
       <p className={styles.infoText}>{text}</p>
       {project_id && <Link className={styles.infoLink} href={`/projects/${project_id}`}>Open project</Link>}
-      {owner && partner && <Link className={styles.infoLink} href="/relationships">Manage relationship</Link>}
     </section>
   );
 }
@@ -99,18 +121,18 @@ function Member({ member, section }) {
   );
 }
 
-// The first few people, with a button for the rest. In a shared group they are from one `company`.
-// While members are managed, `panel` takes the place of the list. `manage` is the button for that.
-function People({ company, people, section, panel, manage }) {
+// The first few people, with a button for the rest. In a relationship they are from the company with this `name`.
+// While members are managed, `panel` takes the place of the list. `children` are more buttons.
+function People({ name, people, section, panel, note, children }) {
   const [all, setAll] = useState(false);
-  const first = company ? FIRST_PER_COMPANY : FIRST_MEMBERS;
+  const first = name ? FIRST_PER_COMPANY : FIRST_MEMBERS;
   const label = all ? 'Show fewer' : `Show all ${people.length}`;
 
   return (
-    <div className={company && styles.company}>
+    <div className={name && styles.company}>
       {panel || (
         <>
-          {company && <h4 className={styles.companyName}>{company}<span>{people.length}</span></h4>}
+          {name && <h4 className={styles.companyName}>{name}<span>{people.length}</span></h4>}
           <ul className={styles.memberList}>
             {(all ? people : people.slice(0, first)).map((member) => (
               <Member key={member.id} member={member} section={section} />
@@ -118,49 +140,47 @@ function People({ company, people, section, panel, manage }) {
           </ul>
         </>
       )}
+      {note && <p className={styles.companyNote}>{note}</p>}
       <div className={styles.infoActions}>
         {!panel && people.length > first && (
           <button type="button" className={styles.infoLink} aria-expanded={all}
-            aria-label={company && `${label} from ${company}`} onClick={() => setAll(!all)}>
+            aria-label={name && `${label} from ${name}`} onClick={() => setAll(!all)}>
             {label}
           </button>
         )}
-        {manage}
+        {children}
       </div>
     </div>
   );
 }
 
-// The people of each company in a shared group, the reader's own company first.
-function byCompany(members, me) {
-  const own = members.find(({ id }) => id === me)?.company;
-  const names = [...new Set(members.map(({ company }) => company))]
-    .sort((a, b) => (b === own) - (a === own) || a.localeCompare(b));
-  return names.map((company) => ({ company, people: members.filter((member) => member.company === company) }));
-}
-
-function Members({ conversation, section, members, reload }) {
+// In a relationship each company has its own list, the reader's company first.
+function Members({ section, members, roster, error, onChange }) {
   const me = useContext(DemoMemberContext);
-  const { rosters, error, replaceRoster } = useRosters(section);
-  const roster = rosters?.find((item) => item.conversation_id === conversation.id);
   const [managing, setManaging] = useState(false);
   const editing = managing && roster?.can_manage;
-  const [own, ...others] = section === 'relationships' ? byCompany(members, me) : [{ people: members }];
+  const groups = section === 'relationships'
+    ? byCompany(members, members.find(({ id }) => id === me).company_id) : [{ people: members }];
 
   return (
     <section className={styles.infoSection}>
       <h3 className={styles.infoLabel}>Members · {members.length}</h3>
-      <People {...own} section={section}
-        panel={editing && (
-          <MembersPanel kind={section} roster={roster} onChange={(next) => { replaceRoster(next); reload(); }} />
-        )}
-        manage={roster?.can_manage && (
-          <button type="button" className={styles.infoLink} aria-expanded={editing} onClick={() => setManaging(!editing)}>
-            {editing ? 'Done' : 'Manage members'}
-          </button>
-        )} />
       {error && !roster && <p className={styles.errorText} role="alert">{error}</p>}
-      {others.map((group) => <People key={group.company} {...group} section={section} />)}
+      {groups.map(({ id, name, people }, i) => {
+        const company = roster?.companies?.find((item) => item.id === id);
+        return (
+          <People key={id ?? 0} name={name} people={people} section={section}
+            note={company?.older_hidden && `Can’t read messages from before ${shortDate(company.joined_at)}`}
+            panel={i === 0 && editing && <MembersPanel kind={section} roster={roster} onChange={onChange} />}>
+            {i === 0 && roster?.can_manage && (
+              <button type="button" className={styles.infoLink} aria-expanded={editing} onClick={() => setManaging(!editing)}>
+                {editing ? 'Done' : 'Manage members'}
+              </button>
+            )}
+            {company && <CompanyActions relationship={roster} company={company} onChange={onChange} />}
+          </People>
+        );
+      })}
     </section>
   );
 }
@@ -169,6 +189,9 @@ function Members({ conversation, section, members, reload }) {
 // `details`, `error` and `reload` come from useDetails.
 export default function ChatDetails({ conversation, details, error, reload, show, onShow, onClose }) {
   const section = sectionOf(conversation);
+  const { rosters, error: rosterError, replaceRoster } = useRosters(section);
+  const roster = rosters?.find((item) => item.conversation_id === conversation.id);
+  const onChange = (next) => { replaceRoster(next); reload(); };
   // Resolved joins the list once there is something to show.
   const filters = FILTERS.filter(({ key }) => key !== 'resolved' || show === key || details?.counts.resolved > 0);
 
@@ -177,7 +200,7 @@ export default function ChatDetails({ conversation, details, error, reload, show
       <button type="button" className={`${styles.ghostBtn} ${styles.backToChat}`} onClick={onClose}>
         <IconBack size={14} />Back to chat
       </button>
-      <About conversation={conversation} section={section} details={details} />
+      <About conversation={conversation} section={section} details={details} roster={roster} onChange={onChange} />
       <section className={styles.infoSection}>
         <h3 className={styles.infoLabel}>Show</h3>
         {filters.map(({ key, label, dot }) => (
@@ -189,7 +212,10 @@ export default function ChatDetails({ conversation, details, error, reload, show
         ))}
       </section>
       {error && <p className={styles.errorText} role="alert">{error}</p>}
-      {details && <Members conversation={conversation} section={section} members={details.members} reload={reload} />}
+      {details && (
+        <Members section={section} members={details.members} roster={roster} error={rosterError} onChange={onChange} />
+      )}
+      {section === 'relationships' && roster && <RelationshipTools relationship={roster} onChange={onChange} />}
     </aside>
   );
 }

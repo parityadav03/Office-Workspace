@@ -15,7 +15,7 @@ function RegularHome() {
       <div className="workspace-grid">
         <section className="workspace-card">
           <h2>Projects</h2>
-          <p>Open internal and shared group chats for your projects.</p>
+          <p>Open your projects and their chats.</p>
           <Link className="workspace-action" href="/projects">Browse projects</Link>
         </section>
         <section className="workspace-card">

@@ -3,7 +3,7 @@
 import { useContext } from 'react';
 import { DemoMemberContext } from '@/lib/api';
 import { avatarColor, clockTime, initials } from '@/lib/format';
-import { EVERYONE, isForMe, splitMentions } from '@/lib/mentions';
+import { isForMe, namesFor, splitMentions } from '@/lib/mentions';
 import { IconReply } from './icons';
 import { KINDS } from './kinds';
 import Resolution from './Resolution';
@@ -16,11 +16,11 @@ const TAG_CLASS = {
   suggestion: styles.tagSuggestion,
 };
 
-// Colours the people who were mentioned, and more strongly what mentions this person.
-function Body({ text, mentions, me }) {
+// Colours the people and companies that were mentioned, and more strongly what mentions this person.
+function Body({ text, mentions, shared, me }) {
   const mine = mentions.find(({ id }) => id === me);
-  const meansMe = mine ? [mine, EVERYONE].map(({ name }) => name.toLowerCase()) : [];
-  return splitMentions(text, mentions).map((part, i) => (
+  const meansMe = mine ? namesFor(mine, shared).map((name) => name.toLowerCase()) : [];
+  return splitMentions(text, mentions.flatMap((person) => namesFor(person, shared))).map((part, i) => (
     i % 2 === 0 ? part : (
       <span key={i} className={`${styles.mention} ${meansMe.includes(part.slice(1).toLowerCase()) ? styles.mentionMe : ''}`}>
         {part}
@@ -29,8 +29,9 @@ function Body({ text, mentions, me }) {
   ));
 }
 
-// The message this one replies to. Clicking it goes there.
+// The message this one replies to. Clicking it goes there, unless it is hidden from this person.
 function Quote({ original, me, onOpen }) {
+  if (original.hidden) return <span className={styles.quote}>Reply to an older message</span>;
   const author = original.sender_id === me ? 'You' : original.sender_name;
   return (
     <button type="button" className={styles.quote} title="Go to this message"
@@ -38,6 +39,16 @@ function Quote({ original, me, onOpen }) {
       <strong>{author}</strong>
       <span>{original.body}</span>
     </button>
+  );
+}
+
+// A line that nobody wrote, such as "Harbor Sports joined".
+function Note({ message: { id, body, created_at }, children }) {
+  return (
+    <div className={styles.note} data-id={id} tabIndex={-1}>
+      {body} <span className={styles.msgTime}>{clockTime(created_at)}</span>
+      {children}
+    </div>
   );
 }
 
@@ -49,6 +60,8 @@ export default function Message({ message, shared, canResolve, markerRef, onRepl
   } = message;
   const tagClass = resolved_at ? styles.tagSettled : TAG_CLASS[kind];
   const tone = (mine && styles.bubbleMine) || (isForMe(message, me) && styles.bubbleForMe) || '';
+  const marker = markerRef && <span aria-hidden="true" ref={markerRef} className={styles.readMarker} />;
+  if (kind === 'note') return <Note message={message}>{marker}</Note>;
 
   return (
     <div className={`${styles.msg} ${mine ? styles.msgMine : ''}`} data-id={id} tabIndex={-1}>
@@ -69,8 +82,8 @@ export default function Message({ message, shared, canResolve, markerRef, onRepl
         </div>
         <div className={`${styles.bubble} ${tone}`}>
           {reply_to && <Quote original={reply_to} me={me} onOpen={onOpenQuote} />}
-          <Body text={body} mentions={mentions} me={me} />
-          {markerRef && <span aria-hidden="true" ref={markerRef} className={styles.readMarker} />}
+          <Body text={body} mentions={mentions} shared={shared} me={me} />
+          {marker}
         </div>
       </div>
 

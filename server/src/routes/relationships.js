@@ -1,446 +1,424 @@
 import { Router } from 'express';
-import { pool, inTransaction, parseId } from '../db.js';
+import { inTransaction, parseId, pool } from '../db.js';
+import { GROUP } from '../services/conversation-types.js';
+import { addNote, deliverMessage, hideSoFar } from '../services/messages.js';
 import { publishMessagingEvent } from '../services/messaging-events.js';
-import { addMembers } from '../services/participants.js';
+import { activePeople, addMembers, groupDetails, GROUP_DETAILS_ERROR } from '../services/participants.js';
+import { check, memberRoutes, presentRoster, sendCheckErrors } from './roster-chats.js';
 
+// A relationship is one chat for people from any number of companies. The company that started it decides which
+// companies are in it. Each company chooses its own people, and its owner is always in the chat.
 const router = Router();
-const INVITED = 1,
-  CONFIRMED = 3,
-  DECLINED = 4;
 
-function check(condition, message, status = 400) {
-  if (!condition) throw Object.assign(new Error(message), { status });
+const PERSON = `m.id, m.name, m.company_id, company.name AS company, m.is_owner, p.name AS position`;
+const PERSON_TABLES = `JOIN companies company ON company.id = m.company_id
+     LEFT JOIN positions p ON p.id = m.position_id AND p.company_id = m.company_id
+       AND p.status = 1 AND p.deleted_at IS NULL`;
+
+function person({ is_owner, is_admin, conversation_id, ...row }, inChat) {
+  return { ...row, is_owner: Number(is_owner) === 1, is_leader: false, is_admin: Number(is_admin) === 1, in_chat: inChat };
 }
 
-function groupName(value) {
-  const name = typeof value === 'string' ? value.trim() : '';
-  check(name && name.length <= 255, 'Enter a group name up to 255 characters.');
-  return name;
+// What the caller may do with one of the companies. The buttons and the checks both follow this.
+function actionsFor({ status, hidden_to }, { me, host, olderHidden, own, suggestedByUs }) {
+  if (!me.is_owner) return [];
+  if (status === 'joined') {
+    // Only someone who can read the older messages can share them.
+    return [!olderHidden && BigInt(hidden_to) > 0n && 'share', host && !own && 'remove'].filter(Boolean);
+  }
+  if (host) return status === 'invited' ? ['withdraw'] : ['invite', 'withdraw'];
+  return status === 'suggested' && suggestedByUs ? ['withdraw'] : [];
 }
 
-async function ownProject(db, id, company) {
-  const [[project]] = await db.query('SELECT id,name FROM projects WHERE id=? AND company_id=? FOR SHARE', [
-    parseId(id),
-    company,
-  ]);
-  check(project, 'Select a project from your company.');
-  return project;
-}
-
-async function selected(db, company, ids) {
-  check(Array.isArray(ids) && ids.length && ids.every(parseId), 'Select at least one employee.');
-  const unique = [...new Set(ids.map(String))];
+// The caller's relationships: for an owner all of the company's, with invitations that wait for an answer.
+// Everyone else only sees those whose chat they are in.
+async function load(db, me, id) {
+  const owner = Boolean(me.is_owner);
   const [rows] = await db.query(
-    'SELECT id FROM company_members WHERE company_id=? AND status=1 AND id IN (?) FOR SHARE',
-    [company, unique]
+    `SELECT r.id, r.company_id AS host_id, host.name AS started_by, mine.status, mine.hidden_to_message_id AS hidden_to,
+            mine.updated_at AS asked_at, asker.name AS asked_by,
+            chat.id AS chat_id, chat.name, chat.purpose, chat.created_at, creator.name AS created_by
+     FROM relationships r
+     JOIN companies host ON host.id = r.company_id
+     JOIN relationship_companies mine ON mine.relationship_id = r.id AND mine.company_id = CAST(? AS UNSIGNED)
+     JOIN conversations chat ON chat.relationship_id = r.id
+     LEFT JOIN company_members asker ON asker.id = mine.asked_by
+     LEFT JOIN company_members creator ON creator.id = chat.created_by
+     WHERE r.closed_at IS NULL
+       AND ${owner ? "mine.status IN ('invited', 'joined')" : `mine.status = 'joined' AND EXISTS (
+         SELECT 1 FROM conversation_participants cp
+         WHERE cp.conversation_id = chat.id AND cp.member_id = CAST(? AS UNSIGNED))`}
+       ${id ? 'AND r.id = CAST(? AS UNSIGNED)' : ''}
+     ORDER BY chat.name, r.id`,
+    [me.company_id, ...(owner ? [] : [me.id]), ...(id ? [id] : [])]
   );
-  check(rows.length === unique.length, 'Select only active employees of your company.');
+  if (!rows.length) return [];
+
+  const [[sides], [inChats], [staff]] = await Promise.all([
+    db.query(
+      `SELECT side.relationship_id, side.company_id AS id, company.name, side.status, side.joined_at,
+              side.hidden_to_message_id AS hidden_to,
+              asker.name AS asked_by, asker.company_id AS asked_by_company_id, asker_company.name AS asked_by_company
+       FROM relationship_companies side
+       JOIN companies company ON company.id = side.company_id
+       LEFT JOIN company_members asker ON asker.id = side.asked_by
+       LEFT JOIN companies asker_company ON asker_company.id = asker.company_id
+       WHERE side.relationship_id IN (?)
+       ORDER BY side.company_id = CAST(? AS UNSIGNED) DESC, company.name, company.id`,
+      [rows.map((row) => row.id), me.company_id]
+    ),
+    db.query(
+      `SELECT ${PERSON}, cp.conversation_id, cp.is_admin
+       FROM conversation_participants cp
+       JOIN company_members m ON m.id = cp.member_id AND m.status = 1
+       ${PERSON_TABLES}
+       WHERE cp.conversation_id IN (?)
+       ORDER BY m.is_owner DESC, m.name, m.id`,
+      [rows.map((row) => row.chat_id)]
+    ),
+    db.query(
+      `SELECT ${PERSON} FROM company_members m ${PERSON_TABLES}
+       WHERE m.company_id = CAST(? AS UNSIGNED) AND m.status = 1
+       ORDER BY m.is_owner DESC, m.name, m.id`,
+      [me.company_id]
+    ),
+  ]);
+
+  return rows.map(({ host_id, status, hidden_to, chat_id, asked_at, asked_by, created_at, created_by, ...row }) => {
+    const joined = status === 'joined';
+    const host = host_id === me.company_id;
+    const people = inChats.filter((other) => other.conversation_id === chat_id);
+    const ours = people.filter((other) => other.company_id === me.company_id);
+    const mine = ours.find((other) => other.id === me.id);
+    const canManage = joined && (owner || Number(mine?.is_admin) === 1);
+    // Empty for a company that was added later and hasn't joined yet.
+    const olderHidden = hidden_to === null || BigInt(hidden_to) > 0n;
+
+    // Everyone sees who is in or invited. Suggestions are between owners, and a refusal is for the one who asked.
+    const shown = ['joined', 'invited', ...(joined && owner ? ['suggested'] : []), ...(joined && owner && host ? ['declined'] : [])];
+    const companies = sides.filter((side) => side.relationship_id === row.id && shown.includes(side.status));
+
+    return {
+      ...row,
+      status,
+      asked_at,
+      asked_by,
+      older_hidden: olderHidden,
+      companies: companies.map((side) => ({
+        id: side.id,
+        name: side.name,
+        status: side.status,
+        own: side.id === me.company_id,
+        joined_at: side.joined_at,
+        older_hidden: BigInt(side.hidden_to ?? 0) > 0n,
+        people: people.filter((other) => other.company_id === side.id).length,
+        asked_by: side.asked_by,
+        asked_by_company: side.asked_by_company,
+        actions: joined ? actionsFor(side, {
+          me, host, olderHidden, own: side.id === me.company_id, suggestedByUs: side.asked_by_company_id === me.company_id,
+        }) : [],
+      })),
+      chatId: chat_id,
+      chat: { name: row.name, purpose: row.purpose, created_at, created_by },
+      hiddenTo: hidden_to,
+      in_chat: Boolean(mine),
+      can_manage: canManage,
+      can_appoint: joined && owner,
+      can_run: joined && owner && host,
+      // Anyone from the company can join, so whoever manages its people sees all of them.
+      members: canManage
+        ? staff.map((other) => {
+          const present = ours.find((participant) => participant.id === other.id);
+          return person({ ...other, is_admin: present?.is_admin }, Boolean(present));
+        })
+        : ours.map((other) => person(other, true)),
+      // An invited owner learns how many people are in it, not who.
+      partners: joined ? people.filter((other) => other.company_id !== me.company_id).map((other) => person(other, true)) : [],
+    };
+  });
+}
+
+// Holds a relationship and its chat, in this order. Sending a message holds the chat too, so nobody can write between
+// choosing which messages are hidden from a company and the note that it joined.
+const hold = (db, id) => db.query(
+  `SELECT r.id FROM relationships r STRAIGHT_JOIN conversations chat ON chat.relationship_id = r.id
+   WHERE r.id = CAST(? AS UNSIGNED) FOR UPDATE`,
+  [id]
+);
+
+const ownName = (relationship) => relationship.companies.find(({ own }) => own).name;
+
+// The chosen people of one company, in ID order, and always its owner.
+async function ourPeople(db, company, ids) {
+  check(Array.isArray(ids) && ids.every(parseId), 'Choose active people from your company.');
+  const chosen = new Set(ids.map(String));
+  const [rows] = await db.query(
+    `SELECT id, is_owner FROM company_members WHERE company_id = CAST(? AS UNSIGNED) AND status = 1 ORDER BY id FOR SHARE`,
+    [company]
+  );
+  const people = rows.filter(({ id, is_owner }) => chosen.has(id) || Number(is_owner) === 1).map(({ id }) => id);
+  check([...chosen].every((id) => people.includes(id)), 'Choose active people from your company.');
+  return people;
+}
+
+// The project is optional.
+async function ourProject(db, company, value) {
+  if (value == null) return null;
+  const [[project]] = await db.query(
+    'SELECT id FROM projects WHERE id = CAST(? AS UNSIGNED) AND company_id = CAST(? AS UNSIGNED) FOR SHARE',
+    [parseId(value) ?? '0', company]
+  );
+  check(project, 'Choose a project from your company.');
+  return project.id;
+}
+
+// Another company on the platform.
+async function otherCompany(db, me, value) {
+  const id = parseId(value);
+  const [[company]] = await db.query('SELECT id, name FROM companies WHERE id = CAST(? AS UNSIGNED)', [id ?? '0']);
+  check(company && company.id !== me.company_id, 'Choose another company.');
+  return company;
+}
+
+// The owners of every company that is in the relationship or invited.
+async function owners(db, id) {
+  const [rows] = await db.query(
+    `SELECT m.id FROM relationship_companies side
+     JOIN company_members m ON m.company_id = side.company_id AND m.is_owner = 1 AND m.status = 1
+     WHERE side.relationship_id = CAST(? AS UNSIGNED) AND side.status IN ('joined', 'invited')`,
+    [id]
+  );
   return rows.map((row) => row.id);
 }
 
-async function ownersOf(db, companies) {
-  const [rows] = await db.query('SELECT id FROM company_members WHERE company_id IN (?) AND is_owner=1 AND status=1', [
-    companies.filter(Boolean),
-  ]);
-  return rows.map((row) => row.id);
+// Two owners never change the same relationship at once. `work` makes the change and may return the text of a note for
+// the chat. Everyone affected hears about it once it is saved.
+async function change(req, res, work) {
+  const { member: me, params } = req;
+  const { updated, chatId, people, before, asked, note } = await inTransaction(async (db) => {
+    const id = parseId(params.id);
+    await hold(db, id ?? '0');
+    const [relationship] = id ? await load(db, me, id) : [];
+    check(relationship, 'Relationship not found', 404);
+    check(me.is_owner, 'Only company owners can change a relationship.', 403);
+    const chat = relationship.chatId;
+    const inChat = await activePeople(db, chat);
+    const askedBefore = await owners(db, id);
+    const text = await work(db, relationship, me);
+    return {
+      note: text ? await addNote(db, chat, text) : null,
+      updated: (await load(db, me, id))[0],
+      chatId: chat,
+      before: inChat,
+      people: await activePeople(db, chat),
+      asked: [...askedBefore, ...await owners(db, id)],
+    };
+  });
+  const affected = [...new Set([...before, ...people].map(({ id }) => id))];
+  if (note) deliverMessage(people, 'group.message', chatId, note);
+  publishMessagingEvent(affected, { type: 'group.changed', conversationId: chatId });
+  publishMessagingEvent([...new Set(asked)], { type: 'invitation.changed' });
+  res.json(updated ? presentRoster(updated) : null);
 }
 
-// Each company's owner is always in its shared groups.
-const withOwner = async (db, company, ids) => [...new Set([...(await ownersOf(db, [company])), ...ids])];
-
-// Both owners see the invitations and groups between them, so both hear about every change.
-const announce = (owners, me) => publishMessagingEvent(owners, { type: 'invitation.changed', by: me.id });
-
-function groupPurpose(value) {
-  const purpose = typeof value === 'string' ? value.trim() : '';
-  check(purpose.length <= 2000, 'Enter a purpose up to 2,000 characters.');
-  return purpose || null;
-}
-
-async function saveContacts(db, relationship, company, ids) {
-  const members = await withOwner(db, company, await selected(db, company, ids));
+async function takeOut(db, relationship, companyId) {
   await db.query(
-    'DELETE FROM company_relationship_contacts WHERE company_relationship_id=? AND company_id=?',
-    [relationship, company]
+    `DELETE cp FROM conversation_participants cp JOIN company_members m ON m.id = cp.member_id
+     WHERE cp.conversation_id = CAST(? AS UNSIGNED) AND m.company_id = CAST(? AS UNSIGNED)`,
+    [relationship.chatId, companyId]
   );
   await db.query(
-    `INSERT INTO company_relationship_contacts
-    (company_relationship_id,company_id,company_member_id,created_at,updated_at) VALUES ?`,
-    [members.map((id) => [relationship, company, id, new Date(), new Date()])]
+    'DELETE FROM relationship_companies WHERE relationship_id = CAST(? AS UNSIGNED) AND company_id = CAST(? AS UNSIGNED)',
+    [relationship.id, companyId]
   );
 }
 
-// Only expose private groups the owner belongs to. Shared chats never become a source.
-async function groupOptions(db, me) {
-  const [rows] = await db.query(
-    `SELECT c.id,c.name,c.project_id, m.id AS member_id
-    FROM conversations c
-    JOIN conversation_participants mine ON mine.conversation_id=c.id AND mine.member_id=?
-    JOIN conversation_participants cp ON cp.conversation_id=c.id
-    JOIN company_members m ON m.id=cp.member_id AND m.company_id=? AND m.status=1
-    WHERE c.type IN (2,4) AND c.relationship_id IS NULL
-    ORDER BY c.type DESC,c.name,c.id,m.name`,
-    [me.id, me.company_id]
+async function ask(db, relationship, company, status, me) {
+  await db.query(
+    `INSERT INTO relationship_companies (relationship_id, company_id, status, asked_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) AS asked
+     ON DUPLICATE KEY UPDATE status = asked.status, asked_by = asked.asked_by, updated_at = CURRENT_TIMESTAMP,
+       project_id = NULL, hidden_to_message_id = NULL, joined_at = NULL`,
+    [relationship.id, company.id, status, me.id]
   );
-  const groups = new Map();
-  for (const { id, name, project_id, member_id } of rows) {
-    if (!groups.has(id)) groups.set(id, { id, name, projectId: project_id, memberIds: [] });
-    groups.get(id).memberIds.push(member_id);
-  }
-  return [...groups.values()];
 }
 
-async function inviteGroups(db, me, relationship, groups, memberIds) {
-  const options = await groupOptions(db, me);
-  const ids =
-    memberIds == null ? null : await withOwner(db, me.company_id, await selected(db, me.company_id, memberIds));
-  const results = [];
-  for (const entry of groups) {
-    check(entry && typeof entry === 'object', 'Invalid group.');
-    const source = entry.groupId != null ? options.find((g) => g.id === parseId(entry.groupId)) : null;
-    check(entry.groupId == null || source, 'Choose one of your local groups.');
-    const projectId = source ? source.projectId : entry.projectId;
-    const project = projectId != null ? await ownProject(db, projectId, me.company_id) : null;
-    if (project) await available(db, relationship, project.id);
-    const name = groupName(entry.name ?? project?.name ?? source?.name);
-    const [[duplicate]] = await db.query(
-      `SELECT id FROM project_collaborations WHERE relationship_id=?
-      AND status IN ('pending','active') AND (source_group_id=? OR name=?) FOR UPDATE`,
-      [relationship, source?.id ?? null, name]
+const COMPANY_ACTIONS = {
+  invite: (db, relationship, company, me) => ask(db, relationship, company, 'invited', me),
+  suggest: (db, relationship, company, me) => ask(db, relationship, company, 'suggested', me),
+  // Cancels an invitation, turns a suggestion down or takes it back, or clears a refusal.
+  withdraw: (db, relationship, company) => takeOut(db, relationship, company.id),
+  async remove(db, relationship, company) {
+    await takeOut(db, relationship, company.id);
+    return `${relationship.started_by} removed ${company.name}`;
+  },
+  // The company can read everything from now on. Reading positions stay, so nothing old turns up as unread.
+  async share(db, relationship, company, me) {
+    await db.query(
+      `UPDATE relationship_companies SET hidden_to_message_id = 0, updated_at = CURRENT_TIMESTAMP
+       WHERE relationship_id = CAST(? AS UNSIGNED) AND company_id = CAST(? AS UNSIGNED)`,
+      [relationship.id, company.id]
     );
-    check(!duplicate, 'That group is already connected or waiting for approval.', 409);
-    const [added] = await db.query(
-      `INSERT INTO project_collaborations
-      (relationship_id,source_project_id,source_group_id,requested_by,invited_member_ids,name,purpose)
-      VALUES (?,?,?,?,?,?,?)`,
-      [
-        relationship,
-        project?.id ?? null,
-        source?.id ?? null,
-        me.id,
-        ids ? JSON.stringify(ids) : null,
-        name,
-        groupPurpose(entry.purpose),
-      ]
+    await db.query(
+      `UPDATE conversation_participants cp JOIN company_members m ON m.id = cp.member_id
+       SET cp.hidden_to_message_id = 0
+       WHERE cp.conversation_id = CAST(? AS UNSIGNED) AND m.company_id = CAST(? AS UNSIGNED)`,
+      [relationship.chatId, company.id]
     );
-    results.push(String(added.insertId));
-  }
-  return results;
-}
+    return `${me.name} from ${ownName(relationship)} shared the older messages with ${company.name}`;
+  },
+};
 
-router.use((req, res, next) => {
-  if (!req.member.is_owner)
-    return res.status(403).json({ error: 'Only company owners can manage relationships.' });
+router.get('/chats', async (req, res) => {
+  res.json((await load(pool, req.member)).map(presentRoster));
+});
+
+function ownersOnly(req, res, next) {
+  check(req.member.is_owner, 'Only company owners can start a relationship.', 403);
   next();
+}
+
+// The other companies on the platform.
+router.get('/companies', ownersOnly, async (req, res) => {
+  const [rows] = await pool.query(
+    'SELECT id, name FROM companies WHERE id <> CAST(? AS UNSIGNED) ORDER BY name, id', [req.member.company_id]
+  );
+  res.json(rows);
 });
 
-router.get('/', async (req, res) => {
-  const company = req.member.company_id;
-  const query = async (sql, params = [company]) => (await pool.query(sql, params))[0];
-  const [companies, projects, members, relationships, links, groups] = await Promise.all([
-    query('SELECT id,name FROM companies WHERE id<>? ORDER BY name'),
-    query('SELECT id,name FROM projects WHERE company_id=? ORDER BY name'),
-    query('SELECT id,name,is_owner FROM company_members WHERE company_id=? AND status=1 ORDER BY name'),
-    query(
-      `SELECT id,status,inviting_company_id=? AS outgoing,
-      IF(inviting_company_id=?,invited_company_id,inviting_company_id) AS partner
-      FROM company_relationships WHERE ? IN (inviting_company_id,invited_company_id)
-      AND updates_stopped_at IS NULL AND status IN (1,3)`,
-      [company, company, company]
-    ),
-    query(
-      `SELECT l.id,l.relationship_id,l.name,l.purpose,l.status,l.conversation_id,
-      sender.company_id=? AS outgoing,l.source_group_id,l.invited_member_ids,p.name AS source_name,t.name AS target_name,
-      IF(sender.company_id=?,p.id,t.id) AS local_project_id
-      FROM project_collaborations l JOIN company_relationships r ON r.id=l.relationship_id
-      JOIN company_members sender ON sender.id=l.requested_by LEFT JOIN projects p ON p.id=l.source_project_id LEFT JOIN projects t ON t.id=l.target_project_id
-      WHERE ? IN (r.inviting_company_id,r.invited_company_id) AND r.updates_stopped_at IS NULL
-      AND l.status IN ('pending','active') ORDER BY l.id DESC`,
-      [company, company, company]
-    ),
-    groupOptions(pool, req.member),
-  ]);
-  const contacts = relationships.length
-    ? await query(
-        `SELECT c.company_relationship_id AS rel,m.id,m.company_id
-    FROM company_relationship_contacts c JOIN company_members m ON m.id=c.company_member_id
-    WHERE c.company_relationship_id IN (?) AND m.status=1`,
-        [relationships.map((r) => r.id)]
-      )
-    : [];
-  for (const m of members) m.is_owner = Number(m.is_owner) === 1;
-  const owners = members.filter((m) => m.is_owner).map((m) => m.id);
-  for (const r of relationships) {
-    r.outgoing = Number(r.outgoing) === 1;
-    const rows = contacts.filter((c) => c.rel === r.id);
-    const own = rows.filter((c) => c.company_id === company).map((c) => c.id);
-    r.memberIds = [...new Set([...owners, ...own])];
-    r.partnerCount = rows.length - own.length;
-  }
-  const chats = links.map((l) => l.conversation_id).filter(Boolean);
-  const participants = chats.length
-    ? await query(
-        `SELECT cp.conversation_id,m.id,m.name,m.company_id
-    FROM conversation_participants cp JOIN company_members m ON m.id=cp.member_id
-    WHERE cp.conversation_id IN (?) AND m.status=1 ORDER BY m.name`,
-        [chats]
-      )
-    : [];
-  for (const l of links) {
-    l.outgoing = Number(l.outgoing) === 1;
-    l.requestedCount = l.invited_member_ids?.length;
-    if (!l.outgoing) l.source_group_id = null;
-    delete l.invited_member_ids;
-    l.participants = participants.filter((p) => p.conversation_id === l.conversation_id);
-  }
-  const [[self]] = await pool.query('SELECT name FROM companies WHERE id=?', [company]);
-  res.json({ company, companyName: self.name, companies, projects, members, relationships, links, groups });
-});
-
-// How many invitations wait for this owner's answer, to connect or to share a group.
-router.get('/waiting', async (req, res) => {
-  const company = req.member.company_id;
+// How many invitations and suggestions wait for this owner's answer.
+router.get('/waiting', ownersOnly, async (req, res) => {
   const [[{ count }]] = await pool.query(
-    `SELECT (SELECT COUNT(*) FROM company_relationships
-              WHERE invited_company_id=? AND status=? AND updates_stopped_at IS NULL)
-      + (SELECT COUNT(*) FROM project_collaborations l
-          JOIN company_relationships r ON r.id=l.relationship_id AND r.status=? AND r.updates_stopped_at IS NULL
-          JOIN company_members sender ON sender.id=l.requested_by
-          WHERE l.status='pending' AND sender.company_id<>?
-          AND ? IN (r.inviting_company_id,r.invited_company_id)) AS count`,
-    [company, INVITED, CONFIRMED, company, company]
+    `SELECT COUNT(*) AS count FROM relationship_companies side
+     JOIN relationships r ON r.id = side.relationship_id AND r.closed_at IS NULL
+     WHERE (side.status = 'invited' AND side.company_id = CAST(? AS UNSIGNED))
+        OR (side.status = 'suggested' AND r.company_id = CAST(? AS UNSIGNED))`,
+    [req.member.company_id, req.member.company_id]
   );
   res.json({ count: Number(count) });
 });
 
-// Lock the company pair in a stable order, including when both owners invite at once.
-router.post('/', async (req, res) => {
+// The chat opens right away. Companies invited at the start can read all of it, whenever they join.
+router.post('/', ownersOnly, async (req, res) => {
   const me = req.member;
-  const company = me.company_id;
-  const { partnerId, projectId, name, memberIds } = req.body ?? {};
-  const partner = parseId(partnerId);
-  check(partner && partner !== company, 'Choose another company.');
-  const groups = req.body?.groups ?? (projectId != null ? [{ projectId, name }] : []);
-  check(Array.isArray(groups), 'Invalid groups.');
-  const { owners, ...result } = await inTransaction(async (db) => {
-    const [pair] = await db.query(
-      'SELECT id,name,email FROM companies WHERE id IN (?,?) ORDER BY id FOR UPDATE',
-      [company, partner]
+  const details = groupDetails(req.body);
+  check(details, GROUP_DETAILS_ERROR);
+  const { companyIds, memberIds, projectId } = req.body;
+  check(Array.isArray(companyIds) && companyIds.length, 'Choose at least one other company.');
+
+  const { chat, people, asked } = await inTransaction(async (db) => {
+    const companies = new Map();
+    for (const value of companyIds) {
+      const company = await otherCompany(db, me, value);
+      companies.set(company.id, company);
+    }
+    const ours = await ourPeople(db, me.company_id, memberIds);
+    const project = await ourProject(db, me.company_id, projectId);
+    const now = new Date();
+    const [relationship] = await db.query(
+      'INSERT INTO relationships (company_id, created_at, updated_at) VALUES (?, ?, ?)', [me.company_id, now, now]
     );
-    const other = pair.find((c) => c.id === partner);
-    check(other, 'Company not found.', 404);
-
-    const [[previous]] = await db.query(
-      `SELECT id,status FROM company_relationships
-      WHERE ((inviting_company_id=? AND invited_company_id=?) OR (inviting_company_id=? AND invited_company_id=?))
-      AND updates_stopped_at IS NULL FOR UPDATE`,
-      [company, partner, partner, company]
-    );
-    let relationship = previous?.id;
-    if (!previous || previous.status === DECLINED) {
-      const values = [company, partner, me.id, other.name, other.name, other.email];
-      if (!previous) {
-        const [added] = await db.query(
-          `INSERT INTO company_relationships
-          (inviting_company_id,invited_company_id,invited_by_member_id,invite_company_name,invite_name,invite_email,status,invite_sent_at,created_at,updated_at)
-          VALUES (?,?,?,?,?,?,1,NOW(),NOW(),NOW())`,
-          values
-        );
-        relationship = String(added.insertId);
-      } else {
-        await db.query(
-          `UPDATE company_relationships SET inviting_company_id=?,invited_company_id=?,invited_by_member_id=?,
-          invite_company_name=?,invite_name=?,invite_email=?,status=1,declined_at=NULL,invite_sent_at=NOW() WHERE id=?`,
-          [...values, relationship]
-        );
-        await db.query('DELETE FROM company_relationship_contacts WHERE company_relationship_id=?', [
-          relationship,
-        ]);
-      }
-      await saveContacts(db, relationship, company, memberIds);
-    } else {
-      check(groups.length, 'This relationship already exists.', 409);
-      check(previous.status === CONFIRMED, 'A company invitation is already pending.', 409);
-    }
-    const linkIds = groups.length ? await inviteGroups(db, me, relationship, groups, memberIds) : [];
-    return {
-      id: linkIds[0] ?? relationship,
-      relationshipId: relationship,
-      linkIds,
-      owners: await ownersOf(db, [company, partner]),
-    };
-  });
-  announce(owners, me);
-  res.status(201).json(result);
-});
-
-async function available(db, rel, project) {
-  const [[used]] = await db.query(
-    `SELECT id FROM project_collaborations
-    WHERE relationship_id=? AND ? IN (source_project_id,target_project_id)
-    AND status IN ('active','pending') FOR UPDATE`,
-    [rel, project]
-  );
-  check(!used, 'This project is already linked or pending with this company.', 409);
-}
-
-async function lockRelationship(db, id, company) {
-  const [[row]] = await db.query(
-    `SELECT * FROM company_relationships WHERE id=? AND updates_stopped_at IS NULL
-    AND ? IN (inviting_company_id,invited_company_id) FOR UPDATE`,
-    [parseId(id), company]
-  );
-  check(row, 'Relationship not found.', 404);
-  return row;
-}
-
-router.post('/:id', async (req, res) => {
-  const company = req.member.company_id;
-  const { action, memberIds } = req.body ?? {};
-  const owners = await inTransaction(async (db) => {
-    const r = await lockRelationship(db, req.params.id, company);
-    const both = await ownersOf(db, [r.inviting_company_id, r.invited_company_id]);
-    if (action === 'members' && r.status === CONFIRMED) {
-      await saveContacts(db, r.id, company, memberIds);
-      return both;
-    }
-    check(r.status === INVITED, 'Invitation no longer pending.', 409);
-    if (
-      (action === 'cancel' && company === r.inviting_company_id) ||
-      (action === 'reject' && company === r.invited_company_id)
-    ) {
-      await db.query('UPDATE company_relationships SET status=4,declined_at=NOW() WHERE id=?', [r.id]);
-      await db.query(
-        "UPDATE project_collaborations SET status='cancelled' WHERE relationship_id=? AND status='pending'",
-        [r.id]
-      );
-      return both;
-    }
-    check(action === 'accept' && company === r.invited_company_id, 'Only the invited owner can accept.', 403);
-    await saveContacts(db, r.id, company, memberIds);
+    const id = String(relationship.insertId);
     await db.query(
-      'UPDATE company_relationships SET status=3,accepted_at=NOW(),updated_at=NOW() WHERE id=?',
-      [r.id]
+      `INSERT INTO relationship_companies
+       (relationship_id, company_id, status, asked_by, project_id, hidden_to_message_id, joined_at, created_at, updated_at) VALUES ?`,
+      [[
+        [id, me.company_id, 'joined', null, project, 0, now, now, now],
+        ...[...companies.keys()].map((company) => [id, company, 'invited', me.id, null, 0, null, now, now]),
+      ]]
     );
-    return both;
+    const [conversation] = await db.query(
+      `INSERT INTO conversations (type, relationship_id, name, purpose, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [GROUP, id, details.name, details.purpose, me.id, now, now]
+    );
+    const chatId = String(conversation.insertId);
+    await addMembers(db, chatId, ours);
+    return { chat: chatId, people: ours, asked: await owners(db, id) };
   });
-  announce(owners, req.member);
-  res.json({ ok: true });
+  publishMessagingEvent(people, { type: 'group.created', conversationId: chat });
+  publishMessagingEvent(asked, { type: 'invitation.changed' });
+  res.status(201).json({ id: chat, type: 'group', relationship: true, ...details });
 });
 
-// Participant rows are a snapshot. Later changes to defaults never change existing groups.
-async function changeGroup(db, me, link, body) {
-  const { action, memberIds, name, projectId } = body;
-  const company = me.company_id;
-  const incoming = link.company_id !== company;
-  let chat = link.conversation_id;
-  let notify = [];
-  let details = {};
-  if (action === 'accept' && incoming && link.status === 'active') return { chat, notify };
-  if (link.status === 'pending') {
-    if ((incoming && action === 'reject') || (!incoming && action === 'cancel')) {
-      await db.query('UPDATE project_collaborations SET status=? WHERE id=?', [
-        incoming ? 'rejected' : 'cancelled',
-        link.id,
-      ]);
-    } else {
-      check(action === 'accept' && incoming, 'Only the invited owner can link a project.', 403);
-      const target = link.source_project_id ? await ownProject(db, projectId, company) : null;
-      if (target) await available(db, link.relationship_id, target.id);
-      const [defaults] = await db.query(
-        `SELECT company_member_id AS id,company_id FROM company_relationship_contacts
-        WHERE company_relationship_id=?`,
-        [link.relationship_id]
-      );
-      const roster = (id) => defaults.filter((row) => row.company_id === id).map((row) => row.id);
-      // Skip anyone who has left the inviting company since.
-      const [invited] = await db.query(
-        'SELECT id FROM company_members WHERE company_id=? AND status=1 AND id IN (?) FOR SHARE',
-        [link.company_id, [0, ...(link.invited_member_ids ?? roster(link.company_id))]]
-      );
-      const sourceMembers = await withOwner(
-        db,
-        link.company_id,
-        invited.map((row) => row.id)
-      );
-      const targetMembers = await withOwner(
-        db,
-        company,
-        await selected(db, company, memberIds ?? roster(company))
-      );
-      notify = [...sourceMembers, ...targetMembers];
-      const [created] = await db.query(
-        `INSERT INTO conversations(type,name,purpose,relationship_id,created_by,created_at,updated_at)
-        VALUES(2,?,?,?,?,NOW(),NOW())`,
-        [link.name, link.purpose, link.relationship_id, link.requested_by]
-      );
-      chat = String(created.insertId);
-      await addMembers(db, chat, notify);
-      await db.query(
-        `UPDATE project_collaborations SET status='active',target_project_id=?,conversation_id=? WHERE id=?`,
-        [target?.id ?? null, chat, link.id]
-      );
-      details = { members: notify };
-    }
-  } else {
-    check(link.status === 'active', 'This project invitation is closed.', 409);
-    await db.query('SELECT id FROM conversations WHERE id=? FOR UPDATE', [chat]);
-    const [current] = await db.query(
-      `SELECT p.member_id AS id,m.company_id FROM conversation_participants p
-      JOIN company_members m ON m.id=p.member_id WHERE p.conversation_id=? FOR UPDATE`,
-      [chat]
+router.post('/:id/answer', (req, res) => change(req, res, async (db, relationship, me) => {
+  const { accept, memberIds, projectId } = req.body ?? {};
+  check(typeof accept === 'boolean', 'Choose whether to join.');
+  if (accept && relationship.status === 'joined') return null; // Answered already, for example in another tab.
+  check(relationship.status === 'invited', 'Your company is already in this relationship.', 409);
+  const mine = 'relationship_id = CAST(? AS UNSIGNED) AND company_id = CAST(? AS UNSIGNED)';
+  if (!accept) {
+    await db.query(
+      `UPDATE relationship_companies SET status = 'declined', updated_at = CURRENT_TIMESTAMP WHERE ${mine}`,
+      [relationship.id, me.company_id]
     );
-    notify = current.map((m) => m.id);
-    if (action === 'members') {
-      const next = await withOwner(db, company, await selected(db, company, memberIds));
-      const own = current.filter((m) => m.company_id === company).map((m) => m.id);
-      const added = next.filter((id) => !own.includes(id));
-      const removed = own.filter((id) => !next.includes(id));
-      if (removed.length)
-        await db.query('DELETE FROM conversation_participants WHERE conversation_id=? AND member_id IN (?)', [
-          chat,
-          removed,
-        ]);
-      if (added.length) await addMembers(db, chat, added);
-      notify.push(...added);
-      details = { added, removed };
-    } else if (action === 'rename') {
-      details = { name: groupName(name) };
-      await db.query('UPDATE conversations SET name=?,updated_at=NOW() WHERE id=?', [details.name, chat]);
-      await db.query('UPDATE project_collaborations SET name=? WHERE id=?', [details.name, link.id]);
-    } else if (action === 'disconnect') {
-      await db.query("UPDATE project_collaborations SET status='disconnected' WHERE id=?", [link.id]);
-      await db.query('DELETE FROM conversation_participants WHERE conversation_id=?', [chat]);
-    } else check(false, 'Invalid group action.');
+    return null;
   }
+  const people = await ourPeople(db, me.company_id, memberIds);
+  const project = await ourProject(db, me.company_id, projectId);
+  // Empty for a company that was added later, which starts without the older messages.
+  const hiddenTo = relationship.hiddenTo ?? await hideSoFar(db, relationship.chatId);
   await db.query(
-    'INSERT INTO collaboration_activity(collaboration_id,actor_id,action,details) VALUES(?,?,?,?)',
-    [link.id, me.id, action, JSON.stringify(details)]
+    `UPDATE relationship_companies SET status = 'joined', project_id = ?, hidden_to_message_id = ?,
+       joined_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE ${mine}`,
+    [project, hiddenTo, relationship.id, me.company_id]
   );
-  return { chat, notify };
-}
+  await addMembers(db, relationship.chatId, people, hiddenTo);
+  return `${ownName(relationship)} joined`;
+}));
 
-router.post('/:id/projects/:linkId', async (req, res) => {
-  const { chat, notify, owners } = await inTransaction(async (db) => {
-    const r = await lockRelationship(db, req.params.id, req.member.company_id);
-    check(r.status === CONFIRMED, 'Accept the company invitation first.', 409);
-    const [[link]] = await db.query(
-      `SELECT l.*,sender.company_id FROM project_collaborations l
-      JOIN company_members sender ON sender.id=l.requested_by WHERE l.id=? AND l.relationship_id=? FOR UPDATE`,
-      [parseId(req.params.linkId), r.id]
-    );
-    check(link, 'Project link not found.', 404);
-    const result = await changeGroup(db, req.member, link, req.body ?? {});
-    return { ...result, owners: await ownersOf(db, [r.inviting_company_id, r.invited_company_id]) };
-  });
-  announce(owners, req.member);
-  if (notify.length) publishMessagingEvent(notify, { type: 'group.changed', conversationId: chat });
-  res.json({ conversationId: chat });
+// The starting company invites others. The rest can only suggest them, for the starting company to invite.
+router.post('/:id/companies', (req, res) => change(req, res, async (db, relationship, me) => {
+  const { companyId, action } = req.body ?? {};
+  check(typeof action === 'string' && Object.hasOwn(COMPANY_ACTIONS, action), 'Unknown action.');
+  check(relationship.status === 'joined', 'Join the relationship first.', 403);
+  const company = await otherCompany(db, me, companyId);
+  const known = relationship.companies.find(({ id }) => id === company.id);
+  if (known) check(known.actions.includes(action), 'This isn’t possible any more. Something has changed.', 409);
+  else check(action === (relationship.can_run ? 'invite' : 'suggest'), 'Only the company that started the relationship can do this.', 403);
+  return COMPANY_ACTIONS[action](db, relationship, company, me);
+}));
+
+router.post('/:id/details', (req, res) => change(req, res, async (db, relationship) => {
+  const details = groupDetails(req.body);
+  check(relationship.can_run, 'Only the company that started the relationship can change its name and purpose.', 403);
+  check(details, GROUP_DETAILS_ERROR);
+  await db.query(
+    'UPDATE conversations SET name = ?, purpose = ?, updated_at = CURRENT_TIMESTAMP WHERE id = CAST(? AS UNSIGNED)',
+    [details.name, details.purpose, relationship.chatId]
+  );
+}));
+
+router.post('/:id/leave', (req, res) => change(req, res, async (db, relationship, me) => {
+  check(relationship.status === 'joined', 'Your company isn’t in this relationship.', 409);
+  check(!relationship.can_run, 'Your company started this relationship. Close it instead.', 409);
+  await takeOut(db, relationship, me.company_id);
+  return `${ownName(relationship)} left`;
+}));
+
+// Nobody can open the chat any more. Its messages stay in the database.
+router.post('/:id/close', (req, res) => change(req, res, async (db, relationship) => {
+  check(relationship.can_run, 'Only the company that started the relationship can close it.', 403);
+  await db.query(
+    'UPDATE relationships SET closed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = CAST(? AS UNSIGNED)',
+    [relationship.id]
+  );
+  await db.query('DELETE FROM conversation_participants WHERE conversation_id = CAST(? AS UNSIGNED)', [relationship.chatId]);
+}));
+
+memberRoutes(router, {
+  noun: 'relationship',
+  people: 'your company',
+  alone: true,
+  load,
+  hold,
+  setAdmin: (db, relationship, memberId, admin) => db.query(
+    `UPDATE conversation_participants SET is_admin = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE conversation_id = CAST(? AS UNSIGNED) AND member_id = CAST(? AS UNSIGNED)`,
+    [admin ? 1 : 0, relationship.chatId, memberId]
+  ),
 });
 
-router.use((err, req, res, next) => {
-  if (err.status) return res.status(err.status).json({ error: err.message });
-  next(err);
-});
+router.use(sendCheckErrors);
 
 export default router;
