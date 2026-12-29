@@ -6,7 +6,7 @@ import { byCompany } from '@/lib/companies';
 import { useSave } from '@/lib/useSave';
 import { Actions, alwaysIncluded, Checklist, PEOPLE, Picker, Status, useData, youFirst } from './groupForms';
 import { useRosters } from './RosterMembers';
-import { AddButton, Facts, madeBy, TickBar, TickList } from './TickList';
+import { Facts, madeBy, TickBar, TickList } from './TickList';
 import styles from './messages.module.css';
 
 const COMPANIES = {
