@@ -31,7 +31,7 @@ export function describeRoster(roster, noun) {
   if (roster.has_chat) return { text: 'You’re not in this chat' };
   if (!roster.is_member) return { text: `No chat yet · A ${noun} member can create it` };
   if (roster.members.length < 3) return { text: 'Needs at least three members' };
-  return { text: 'No chat yet · Create', enabled: true };
+  return { enabled: true }; // To create its chat
 }
 
 // The caller's rosters of one kind with their chats, kept current. Any other kind loads nothing.

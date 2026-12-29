@@ -161,6 +161,17 @@ export function Sidebar({ open, owner, onNewGroup }) {
           aria-label="Search chats and coworkers" onChange={(event) => setQuery(event.target.value)} />
       </form>
 
+      <div className="nav-pages">
+        {PAGES.filter((page) => !page.ownerOnly || owner).map(({ href, link, icon }) => (
+          <NavLink key={href} href={href} aria-current={
+            !creating && (pathname === href || pathname.startsWith(`${href}/`)) ? 'page' : undefined
+          }>
+            <NavIcon name={icon} />{link}
+            {href === '/relationships' && <Badge count={waiting?.count} what="waiting request" />}
+          </NavLink>
+        ))}
+      </div>
+
       {error && <p className="nav-note" role="alert">{error}</p>}
       {openError && <p className="nav-note" role="alert">{openError}</p>}
       {SECTIONS.map(({ key, label, icon }) => (
@@ -184,17 +195,6 @@ export function Sidebar({ open, owner, onNewGroup }) {
       {q && !search.loading && !search.error && !chats.length && !people.length && (
         <p className="nav-note" role="status">No matches.</p>
       )}
-
-      <div className="nav-pages">
-        {PAGES.filter((page) => !page.ownerOnly || owner).map(({ href, link, icon }) => (
-          <NavLink key={href} href={href} aria-current={
-            !creating && (pathname === href || pathname.startsWith(`${href}/`)) ? 'page' : undefined
-          }>
-            <NavIcon name={icon} />{link}
-            {href === '/relationships' && <Badge count={waiting?.count} what="waiting request" />}
-          </NavLink>
-        ))}
-      </div>
     </nav>
   );
 }

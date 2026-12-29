@@ -11,7 +11,7 @@ function TickRow({ name, text, enabled, checked = false, onChange }) {
   );
 }
 
-// One row for each thing that can be looked at or started. Ticking one shows it below the options.
+// One row for each thing that can be looked at. Ticking one shows it below the options.
 export function TickList({ label, rows, onPick }) {
   return (
     <ul className={styles.rosterList} aria-label={label}>
@@ -22,12 +22,43 @@ export function TickList({ label, rows, onPick }) {
   );
 }
 
+// What has no chat yet, below what has one. Each has a button for creating it, or says why that isn't possible.
+// A click anywhere in the row counts, as with check boxes. The button's own click arrives there too.
+export function CreateList({ rows, onCreate }) {
+  return (
+    <section className={styles.createList} aria-labelledby="no-chat-yet">
+      <h3 id="no-chat-yet">No chat yet</h3>
+      <ul className={styles.rosterList}>
+        {rows.map(({ id, name, text, enabled }) => (
+          <li key={id} className={styles.rosterRow} data-disabled={!enabled} onClick={enabled ? () => onCreate(id) : undefined}>
+            <span className={styles.plusBox} aria-hidden="true" />
+            {name}
+            {enabled
+              ? <button type="button" className={styles.dashed} aria-label={`Create chat for ${name}`}>+ Create chat</button>
+              : <small>{text}</small>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 // The ticked row on its own, with room for a button. Unticking goes back to the list.
 export function TickBar({ name, onUntick, children }) {
   return (
     <div className={styles.rosterBar}>
       <TickRow name={name} checked onChange={onUntick} />
       {children}
+    </div>
+  );
+}
+
+// The button for making something new, below a list. Without `start` it can't be used now, and `hint` says why.
+export function AddButton({ label, hint, faded, start }) {
+  return (
+    <div className={styles.addSomething}>
+      {hint && <p className={styles.formHint}>{hint}.</p>}
+      <button type="button" className={styles.dashed} data-faded={faded} disabled={!start} onClick={start}>+ {label}</button>
     </div>
   );
 }

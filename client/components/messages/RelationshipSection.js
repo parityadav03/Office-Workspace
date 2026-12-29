@@ -6,7 +6,7 @@ import { byCompany } from '@/lib/companies';
 import { useSave } from '@/lib/useSave';
 import { Actions, alwaysIncluded, Checklist, PEOPLE, Picker, Status, useData, youFirst } from './groupForms';
 import { useRosters } from './RosterMembers';
-import { Facts, madeBy, TickBar, TickList } from './TickList';
+import { AddButton, Facts, madeBy, TickBar, TickList } from './TickList';
 import styles from './messages.module.css';
 
 const COMPANIES = {
@@ -17,7 +17,7 @@ const OUR_PEOPLE = { ...PEOPLE, title: 'Your people' };
 
 const withStatus = ({ companies }, wanted) => companies.filter(({ status }) => status === wanted);
 
-function describe(relationship) {
+export function describe(relationship) {
   if (relationship.status === 'invited') return `${relationship.started_by} invites you · Answer`;
   const joined = withStatus(relationship, 'joined');
   const people = joined.reduce((sum, company) => sum + company.people, 0);
@@ -110,7 +110,7 @@ function AnswerForm({ invitation, people, projects, onOpen, onDecline }) {
   );
 }
 
-function Details({ relationship }) {
+export function Details({ relationship }) {
   const { chat, started_by, members, partners, can_manage, can_appoint } = relationship;
   const present = [...members.filter((member) => member.in_chat), ...partners];
   return (
@@ -145,20 +145,21 @@ export default function RelationshipSection({ owner, start, project, onOpen }) {
   const failed = problem && <p className={styles.errorText} role="alert">{problem}</p>;
   const rowsWith = (status) => relationships.filter((item) => item.status === status)
     .map((item) => ({ id: item.id, name: item.name, text: describe(item), enabled: true }));
-  const rows = [
-    ...rowsWith('invited'),
-    ...(owner ? [{
-      id: 'new', name: 'New relationship', text: companies.length ? 'Create' : 'No other company yet', enabled: companies.length > 0,
-    }] : []),
-    ...rowsWith('joined'),
-  ];
+  const joined = rowsWith('joined');
+  const rows = [...rowsWith('invited'), ...joined];
+  const fresh = { id: 'new', name: joined.length ? 'New relationship' : 'Start a relationship' };
+  const canStart = owner && companies.length > 0;
   // Live changes can take the chosen one away, such as an invitation that is withdrawn.
-  const row = rows.find(({ id, enabled }) => id === chosen && enabled);
+  const row = [...rows, ...(canStart ? [fresh] : [])].find(({ id }) => id === chosen);
   if (!row) {
     return (
       <>
         {failed}
         {rows.length > 0 && <TickList label="Your relationships" rows={rows} onPick={setChosen} />}
+        {owner && (
+          <AddButton label={fresh.name} hint={canStart ? '' : 'No other company yet'}
+            start={canStart ? () => setChosen(fresh.id) : undefined} />
+        )}
         {!owner && (
           <p className={styles.formHint}>
             {!rows.length && 'You’re not in a relationship yet. '}Only your company owner can start one.

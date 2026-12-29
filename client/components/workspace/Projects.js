@@ -1,41 +1,37 @@
 'use client';
 
 import Link from 'next/link';
-import { useContext, useEffect, useState } from 'react';
-import { DemoMemberContext, InboxContext, OwnerContext, useApi } from '@/lib/api';
-import { chatPath } from '@/lib/paths';
-import { describeRoster, useRosters } from '../messages/RosterMembers';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { DemoMemberContext, useApi } from '@/lib/api';
+import ProjectChats from './ProjectChats';
 
-// The project's own chat, or a way to start it. Nothing for someone who is only in a relationship it belongs to.
-function ProjectChat({ projectId }) {
-  const { setCreating } = useContext(InboxContext);
-  const { rosters, error } = useRosters('projects');
-  const project = rosters?.find(({ id }) => id === projectId);
+// Three lines at most. A longer text gets a button that shows all of it.
+function Description({ text }) {
+  const box = useRef(null);
+  const [long, setLong] = useState(false);
+  const [open, setOpen] = useState(false);
 
-  if (!project) return error ? <p role="alert">{error}</p> : null;
-  if (project.in_chat) {
-    return (
-      <Link className="workspace-action" href={chatPath(project.conversation_id)}>
-        {project.chat.name || project.name}
-      </Link>
-    );
-  }
-  if (project.has_chat) return <p>You’re not in this project’s chat.</p>;
-  const { text, enabled } = describeRoster(project, 'project');
-  if (!enabled) return <p>{text}.</p>;
+  useEffect(() => {
+    if (open) return;
+    const observer = new ResizeObserver(([{ target }]) => setLong(target.scrollHeight > target.clientHeight + 1));
+    observer.observe(box.current);
+    return () => observer.disconnect();
+  }, [open, text]);
+
   return (
     <>
-      <p>This project has no chat yet.</p>
-      <button type="button" className="workspace-action"
-        onClick={() => setCreating({ section: 'project', id: projectId })}>Create chat</button>
+      <p ref={box} className="project-text" data-open={open}>{text}</p>
+      {long && (
+        <button type="button" className="read-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Show less' : 'Read more'}
+        </button>
+      )}
     </>
   );
 }
 
 export default function Projects({ projectId }) {
   const api = useApi();
-  const owner = useContext(OwnerContext);
-  const { setCreating } = useContext(InboxContext);
   const memberId = useContext(DemoMemberContext);
   const [result, setResult] = useState(null);
   const path = projectId ? `/projects/${encodeURIComponent(projectId)}` : '/projects';
@@ -64,23 +60,8 @@ export default function Projects({ projectId }) {
           <p>{company}</p>
           {description && <p>{description}</p>}
         </header>
-        <section className="workspace-card" aria-labelledby="project-discussions">
-          <h2 id="project-discussions">Discussions</h2>
-          <ProjectChat projectId={projectId} />
-          {chats.filter(chat => chat.relationship).map(chat => (
-            <Link className="workspace-action" key={chat.id} href={chatPath(chat.id)}>
-              {chat.name || name} <span className="relationship-badge">Relationship</span>
-            </Link>
-          ))}
-          {owner && (
-            <p>
-              <button type="button" className="workspace-action"
-                onClick={() => setCreating({ section: 'relationship', id: 'new', project: projectId })}>
-                Start a relationship
-              </button>
-            </p>
-          )}
-        </section>
+        <h2 className="discussions-title">Discussions</h2>
+        <ProjectChats projectId={projectId} chats={chats} />
       </div>
     );
   }
@@ -97,7 +78,7 @@ export default function Projects({ projectId }) {
             <li className="workspace-card" key={id}>
               <h2><Link href={`/projects/${id}`}>{name}</Link></h2>
               <p>{company}</p>
-              {description && <p>{description}</p>}
+              {description && <Description text={description} />}
             </li>
           ))}
         </ul>
