@@ -7,6 +7,7 @@ import { InboxContext, useApi } from '@/lib/api';
 import { avatarColor, initials } from '@/lib/format';
 import { useMemberSearch } from '@/lib/useMemberSearch';
 import { IconChevronDown, IconSearch } from '../messages/icons';
+import RelationshipBadge from '../messages/RelationshipBadge';
 import NavIcon from './NavIcon';
 import styles from './home.module.css';
 
@@ -103,7 +104,7 @@ function PersonRow({ member, chat }) {
 function ChatRow({ chat }) {
   return (
     <li>
-      <span className={styles.name}>{chat.name}</span>
+      <span className={styles.name}>{chat.name} {chat.relationship && <RelationshipBadge />}</span>
       <Link className={styles.action} href={`/messages?conversation=${chat.id}`}
         aria-label={`Open chat ${chat.name}`}>Open chat</Link>
     </li>
@@ -215,10 +216,10 @@ function Relationships({ owner }) {
       )}
       <ul className={styles.rows}>
         {data.map(({ id, name, status, conversation_id }) => (status === 'joined' ? (
-          <ChatRow key={id} chat={{ id: conversation_id, name }} />
+          <ChatRow key={id} chat={{ id: conversation_id, name, relationship: true }} />
         ) : (
           <li key={id}>
-            <span className={styles.name}>{name}</span>
+            <span className={styles.name}>{name} <RelationshipBadge /></span>
             <button type="button" className={styles.action} aria-label={`Answer invitation to ${name}`}
               onClick={() => open(id)}>Answer invitation</button>
           </li>

@@ -10,6 +10,7 @@ import ChatDetails, { describeFilter, useDetails } from './ChatDetails';
 import Composer from './Composer';
 import FileView from './FileView';
 import Message from './Message';
+import RelationshipBadge from './RelationshipBadge';
 import SharedFiles, { useNewest } from './SharedFiles';
 import styles from './messages.module.css';
 
@@ -438,9 +439,13 @@ export default function ChatWindow({ conversation, search, onSearch }) {
               {initials(conversation.name)}
             </span>
             <div className={styles.headerText}>
-              <div className={styles.chatTitle}>{conversation.name}</div>
+              <div className={styles.titleRow}>
+                <div className={styles.chatTitle}>{conversation.name}</div>
+                {shared && <RelationshipBadge />}
+              </div>
               <div className={styles.chatSub}>{subtitle}</div>
             </div>
+            <span className={shared ? styles.external : styles.internal}>{shared ? 'External' : 'Internal'}</span>
             <button type="button" className={`${styles.ghostBtn} ${styles.detailsToggle}`} aria-expanded={showDetails}
               aria-controls="chat-details" onClick={() => setShowDetails(true)}>Details</button>
           </header>

@@ -7,6 +7,7 @@ import { shortLink } from '@/lib/links';
 import { useLiveData } from '@/lib/useLiveData';
 import { FileSign } from './Attachments';
 import { IconChat, IconSearch } from './icons';
+import RelationshipBadge from './RelationshipBadge';
 import styles from './messages.module.css';
 
 const EVENTS = [
@@ -58,7 +59,9 @@ function Item({ item, chat, onOpen, onShowInChat }) {
         {text && <small>{text}</small>}
         {folder && <small>in {folder}</small>}
         <small>{facts}</small>
-        {chat && <small>in {chat.name}</small>}
+        {chat && (
+          <small className={styles.inChat}><span>in {chat.name}</span>{chat.relationship && <RelationshipBadge short />}</small>
+        )}
       </span>
     </>
   );

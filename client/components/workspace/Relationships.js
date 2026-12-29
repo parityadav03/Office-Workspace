@@ -3,6 +3,7 @@
 import { useContext } from 'react';
 import { InboxContext, OwnerContext } from '@/lib/api';
 import { Status } from '../messages/groupForms';
+import RelationshipBadge from '../messages/RelationshipBadge';
 import { WaitingCompany } from '../messages/RelationshipTools';
 import { useRosters } from '../messages/RosterMembers';
 import styles from '../messages/messages.module.css';
@@ -15,7 +16,7 @@ function Card({ relationship, guide }) {
   return (
     <li className="workspace-card">
       <div className={styles.pageHeader}>
-        <h2>{name}</h2>
+        <h2>{name} <RelationshipBadge /></h2>
         <button type="button" className={styles.primaryBtn} aria-label={`Open chat ${name}`} data-guide={guide}
           onClick={() => go(`/messages?conversation=${conversation_id}`)}>Open chat</button>
       </div>
@@ -64,7 +65,7 @@ export default function Relationships() {
           <ul className={styles.waitingList}>
             {invitations.map(({ id, name, started_by }) => (
               <li key={id} className={styles.waiting}>
-                <span><strong>{name}</strong><small>{started_by} invites your company</small></span>
+                <span><strong>{name} <RelationshipBadge /></strong><small>{started_by} invites your company</small></span>
                 <button type="button" className={styles.primaryBtn} aria-label={`Answer: ${name}`} onClick={() => open(id)}>
                   Answer
                 </button>
@@ -72,7 +73,7 @@ export default function Relationships() {
             ))}
             {suggestions.map(({ relationship, company }) => (
               <WaitingCompany key={`${relationship.id}-${company.id}`} relationship={relationship} company={company}
-                title={`${company.name} for ${relationship.name}`} onChange={replaceRoster} />
+                title={<>{company.name} for {relationship.name} <RelationshipBadge /></>} onChange={replaceRoster} />
             ))}
           </ul>
         </section>

@@ -378,10 +378,17 @@
   color: var(--ink);
 }
 
+.titleRow { display: flex; align-items: center; gap: 8px; }
+
 .chatSub {
   font-size: 12px;
   color: var(--muted);
 }
+
+/* Whether other companies can read the chat. */
+.external, .internal { flex-shrink: 0; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 700; }
+.external { background: light-dark(#fee2e2, #431c22); color: var(--error-text); }
+.internal { background: light-dark(#dcfce7, #13361f); color: var(--resolved-text); }
 
 .headerActions {
   display: flex;
@@ -850,6 +857,8 @@ button.quote:hover { background: light-dark(rgb(15 27 45 / 9%), rgb(255 255 255 
 .fileRow strong { display: block; overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .fileRow small { color: var(--muted); font-size: 12px; }
 .fileRow span small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fileRow .inChat { display: flex; align-items: center; gap: 5px; }
+.inChat > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Details beside a chat: About, Show, and buttons for Members and Files and links ---------- */
 

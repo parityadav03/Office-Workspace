@@ -145,6 +145,9 @@ body {
 .nav-avatar[data-person=true] { border-radius: 50%; }
 .nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
 .nav-name small { color: var(--os-muted); font-size: 12px; }
+/* The R of a relationship comes right after the name, and a long name is cut before it. */
+.nav-name:has(+ .relationship-badge) { flex: 0 1 auto; }
+.nav-name + .relationship-badge { margin-left: -4px; }
 .nav-chat[data-unread=true] { font-weight: 700; }
 .nav-badge {
   display: grid; place-items: center; flex-shrink: 0; min-width: 20px; height: 20px; margin-left: auto; padding: 0 6px;

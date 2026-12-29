@@ -10,6 +10,7 @@ import { SECTIONS, sectionOf } from '@/lib/sections';
 import { useLiveData } from '@/lib/useLiveData';
 import { useMemberSearch } from '@/lib/useMemberSearch';
 import { IconChevronDown, IconSearch } from '../messages/icons';
+import RelationshipBadge from '../messages/RelationshipBadge';
 import NavIcon from './NavIcon';
 
 const PAGES = [
@@ -86,6 +87,7 @@ function ChatLink({ chat, current }) {
       aria-current={current ? 'page' : undefined}>
       <Avatar id={chat.other_member_id ?? chat.id} name={chat.name} person={chat.type === 'direct'} />
       <span className="nav-name">{chat.name}</span>
+      {chat.relationship && <RelationshipBadge short />}
       <Unread chats={[chat]} />
     </NavLink>
   );

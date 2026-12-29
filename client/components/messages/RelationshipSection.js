@@ -5,6 +5,7 @@ import { DemoMemberContext } from '@/lib/api';
 import { byCompany } from '@/lib/companies';
 import { useSave } from '@/lib/useSave';
 import { Actions, alwaysIncluded, Checklist, PEOPLE, Picker, Status, useData, youFirst } from './groupForms';
+import RelationshipBadge from './RelationshipBadge';
 import { useRosters } from './RosterMembers';
 import { AddButton, Facts, madeBy, TickBar, TickList } from './TickList';
 import styles from './messages.module.css';
@@ -91,7 +92,7 @@ function AnswerForm({ invitation, people, projects, onOpen, onDecline }) {
   return (
     <>
       <Facts items={[
-        ['Name', name],
+        ['Name', <>{name} <RelationshipBadge /></>],
         ['Purpose', purpose],
         ['Invited', `${madeBy(asked_at, asked_by)} from ${started_by}`],
         ['In it now', withStatus(invitation, 'joined').map((company) => `${company.name} (${company.people})`).join(', ')],
@@ -117,7 +118,7 @@ export function Details({ relationship }) {
   return (
     <>
       <Facts items={[
-        ['Name', chat.name],
+        ['Name', <>{chat.name} <RelationshipBadge /></>],
         ['Purpose', chat.purpose],
         ['Started', `${madeBy(chat.created_at, chat.created_by)} from ${started_by}`],
         ...byCompany(present, members[0].company_id).map(({ name, people }) => [name, people.map((person) => person.name).join(', ')]),
@@ -145,7 +146,7 @@ export default function RelationshipSection({ owner, start, project, onOpen }) {
 
   const failed = problem && <p className={styles.errorText} role="alert">{problem}</p>;
   const rowsWith = (status) => relationships.filter((item) => item.status === status)
-    .map((item) => ({ id: item.id, name: item.name, text: describe(item), enabled: true }));
+    .map((item) => ({ id: item.id, name: <>{item.name} <RelationshipBadge /></>, text: describe(item), enabled: true }));
   const joined = rowsWith('joined');
   const rows = [...rowsWith('invited'), ...joined];
   const fresh = { id: 'new', name: joined.length ? 'New relationship' : 'Start a relationship' };

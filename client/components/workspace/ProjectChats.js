@@ -4,6 +4,7 @@ import { useContext, useState } from 'react';
 import { InboxContext, OwnerContext } from '@/lib/api';
 import { chatPath } from '@/lib/paths';
 import { Status } from '../messages/groupForms';
+import RelationshipBadge from '../messages/RelationshipBadge';
 import { describe, Details } from '../messages/RelationshipSection';
 import { describeRoster, useRosters } from '../messages/RosterMembers';
 import { RosterDetails } from '../messages/RosterSection';
@@ -75,7 +76,7 @@ function RelationshipChats({ projectId, chats }) {
     const relationship = rosters?.find(({ conversation_id }) => conversation_id === id);
     if (!relationship) continue;
     rows.push({
-      id, name: <>{name || relationship.name} <span className="relationship-badge">Relationship</span></>,
+      id, name: <>{name || relationship.name} <RelationshipBadge /></>,
       text: describe(relationship), enabled: true, details: <Details relationship={relationship} />,
     });
   }

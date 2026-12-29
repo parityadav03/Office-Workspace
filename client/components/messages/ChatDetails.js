@@ -9,6 +9,7 @@ import { avatarColor, initials } from '@/lib/format';
 import { sectionOf } from '@/lib/sections';
 import { FileSign } from './Attachments';
 import { IconBack, IconChevronDown, IconPaperclip, IconShield, IconUsers } from './icons';
+import RelationshipBadge from './RelationshipBadge';
 import { CompanyActions, EditDetails, EndRelationship, InviteCompany, Waiting } from './RelationshipTools';
 import { MembersPanel, ROSTERS, useRosters } from './RosterMembers';
 import styles from './messages.module.css';
@@ -93,7 +94,7 @@ function About({ conversation, section, details, roster, onChange }) {
         ? <EditDetails relationship={roster} onChange={onChange} onDone={() => setEditing(false)} />
         : (
           <>
-            <p className={styles.infoTitle}>{conversation.name}</p>
+            <p className={styles.infoTitle}>{conversation.name} {conversation.relationship && <RelationshipBadge />}</p>
             {purpose && <p className={styles.infoText}>{purpose}</p>}
           </>
         )}
