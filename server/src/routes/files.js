@@ -29,20 +29,27 @@ router.post('/conversations/:id/files', async (req, res) => {
   }
 });
 
-// A message this person can see. In a team or project chat its lead, admins and owner may delete everyone's files.
-// In a relationship, owners and admins may delete what their own company shared. Nobody manages other chats.
+// A message this person can see, and whether they may delete its files. Everyone may delete their own. In a team or
+// project chat, its lead, admins and owner may delete everyone's. Nobody manages chats between coworkers.
+// In a relationship, the owner who started it may delete everything. What they chose for a company counts for its people:
+// with `none` they delete nothing, with `own` its owner and admins also what their company shared, with `all` everything.
 async function findMessage(db, { conversationId, member }, value) {
   const [[message]] = await db.query(
     `SELECT m.id, m.sender_member_id AS sender_id, COALESCE(s.name, 'Former member') AS sender_name,
             company.name AS sender_company, m.created_at,
-            m.sender_member_id <=> me.id OR (
-              (c.type = ${PROJECT_TEAM} OR c.team_id IS NOT NULL OR c.relationship_id IS NOT NULL)
-              AND (c.relationship_id IS NULL OR s.company_id <=> me.company_id)
-              AND (me.is_owner OR COALESCE(tm.is_leader, pm.is_leader, 0) OR COALESCE(tm.is_admin, pm.is_admin, mine.is_admin))
-            ) AS can_delete
+            CASE
+              WHEN r.company_id = me.company_id AND me.is_owner THEN 1
+              WHEN side.can_delete_files = 'none' THEN 0
+              WHEN m.sender_member_id = me.id THEN 1
+              WHEN side.can_delete_files = 'own' AND NOT (s.company_id <=> me.company_id) THEN 0
+              ELSE (c.type = ${PROJECT_TEAM} OR c.team_id IS NOT NULL OR r.id IS NOT NULL)
+                AND (me.is_owner OR COALESCE(tm.is_leader, pm.is_leader, 0) OR COALESCE(tm.is_admin, pm.is_admin, mine.is_admin))
+            END AS can_delete
      FROM conversation_participants mine
      JOIN company_members me ON me.id = mine.member_id
      JOIN conversations c ON c.id = mine.conversation_id
+     LEFT JOIN relationships r ON r.id = c.relationship_id
+     LEFT JOIN relationship_companies side ON side.relationship_id = r.id AND side.company_id = me.company_id
      JOIN messages m ON m.conversation_id = c.id AND m.id > mine.hidden_to_message_id
      LEFT JOIN company_members s ON s.id = m.sender_member_id
      LEFT JOIN companies company ON company.id = s.company_id
@@ -130,7 +137,7 @@ router.post('/conversations/:id/files/delete', async (req, res) => {
       [parseId(messageId) ?? '0', req.conversationId]
     );
     const message = await findMessage(db, req, messageId);
-    check(message.can_delete, 'Only the person who shared this, or someone who manages the chat, can delete it.', 403);
+    check(message.can_delete, 'You don’t have permission to delete this.', 403);
     const files = (await filesOf(db, message.id)).filter(({ id, folder }) => (one ? id === parseId(fileId) : folder !== null));
     check(files.length, GONE, 404);
     const now = new Date();

@@ -139,6 +139,10 @@ export const PARTS = [
     steps: [
       { at: 'manage-members', side: 'left', title: 'Manage members', text: 'Use it to add or remove people.' },
       {
+        at: 'permissions', side: 'left', title: 'Permissions',
+        text: 'Choose whether this company may add others directly, and which files it may delete.',
+      },
+      {
         at: 'add-company', side: 'left', title: 'One more company',
         text: 'Use it to bring another company into this chat. Its owner has to accept first.',
       },

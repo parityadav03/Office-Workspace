@@ -308,6 +308,14 @@
 /* The companies to invite next to the reader's own people */
 .sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 10px 32px; }
 .side { display: grid; align-content: start; gap: 10px; min-width: 0; }
+/* What each company may do: a row for each in the form, and a box for one beside the chat */
+.permission { display: flex; align-items: center; gap: 8px; color: var(--ink); cursor: pointer; }
+.permission input { flex-shrink: 0; width: 16px; height: 16px; margin: 0; accent-color: var(--brand); }
+.permission select { width: auto; }
+.permissionRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; padding: 8px 0; }
+.permissionRow + .permissionRow { border-top: 1px solid var(--line); }
+.permissionRow strong { flex: 1 1 150px; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.permissions { display: grid; gap: 8px; }
 
 /* ---------- Relationships page ---------- */
 

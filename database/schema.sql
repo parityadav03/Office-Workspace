@@ -274,7 +274,7 @@ CREATE TABLE member_past_timings (
 -- A place where companies work on something together. Its chat has the name and purpose.
 CREATE TABLE relationships (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    -- The company that started it. Its owner decides which companies are in it.
+    -- The company that started it. Its owner decides which companies are in it and what they may do.
     company_id BIGINT UNSIGNED NOT NULL,
     closed_at TIMESTAMP NULL,
     created_at TIMESTAMP NULL,
@@ -290,6 +290,10 @@ CREATE TABLE relationship_companies (
     status ENUM('suggested','invited','joined','declined') NOT NULL,
     -- Who suggested or invited it.
     asked_by BIGINT UNSIGNED NULL,
+    -- Whether its owner may invite other companies, instead of only suggesting them.
+    can_invite TINYINT(1) NOT NULL DEFAULT 0,
+    -- Which shared files can be deleted from this company: none, only its own, or those of every company.
+    can_delete_files ENUM('none','own','all') NOT NULL DEFAULT 'own',
     -- The company's own project that this work belongs to, if any.
     project_id BIGINT UNSIGNED NULL,
     -- Messages up to this ID came before the company and are hidden from its people. 0 hides nothing.

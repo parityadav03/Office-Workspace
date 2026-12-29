@@ -121,9 +121,9 @@ C3E4 can talk to C2E1 in Cricket Fan App. That does not make C2E1 searchable as 
 
 | Whose files | Who can delete them |
 | --- | --- |
-| Their own | Everyone |
+| Their own | Everyone, except where a relationship doesn’t allow it |
 | Someone else’s in a team or project chat | Its lead, its admins and the company owner |
-| Someone else’s in a relationship | Owners and admins, only what their own company shared |
+| Someone else’s in a relationship | The owner who started it, and owners and admins as far as their company’s [permissions](#permissions) go |
 | Someone else’s in a chat between coworkers | Nobody |
 
 | Limits | |
@@ -136,12 +136,12 @@ C3E4 can talk to C2E1 in Cricket Fan App. That does not make C2E1 searchable as 
 
 ## 03 / Relationships
 
-A relationship is one shared place where any number of companies work on something together, such as a project. It has a name, a purpose and one chat. The company that starts it decides which companies are in it, and each company chooses its own people.
+A relationship is one shared place where any number of companies work on something together, such as a project. It has a name, a purpose and one chat. The owner who starts it decides which companies are in it and what they may do, and each company chooses its own people.
 
 ### Start one
 
 1. As an owner, open **New group**, then **Relationship** and **New relationship**.
-2. Enter a name and purpose, tick the companies to invite and choose your own people. A link to one of your projects is optional, and choosing it ticks the people in it.
+2. Enter a name and purpose, tick the companies to invite and choose your own people. A link to one of your projects is optional, and choosing it ticks the people in it. **Permissions** lists the ticked companies. You can change them later.
 3. Click **Start relationship**. The chat opens straight away.
 4. Each invited owner gets a number beside **Manage relationships**. They see the purpose and which companies are in it, then choose their own people and click **Join**, or **Decline**. Nobody waits for the other companies.
 
@@ -150,7 +150,8 @@ A relationship is one shared place where any number of companies work on somethi
 | | Owner of the company that started it | Owners of the other companies |
 | --- | --- | --- |
 | Choose their own people and admins | Yes | Yes |
-| Bring in another company | Invites it | Suggests it, and the starting owner approves |
+| Bring in another company | Invites it | Suggests it, and the starting owner approves. With the permission, invites it directly |
+| Choose the permissions of the other companies | Yes | No |
 | Share older messages with a newer company | Yes | Yes, if their company can read them |
 | Remove a company | Yes | No |
 | Change the name and purpose | Yes | No |
@@ -159,6 +160,19 @@ A relationship is one shared place where any number of companies work on somethi
 Owners are always in the chat. The admins they choose can add and remove people from their own company only. Employees read, write, mention and resolve, and see which companies are in it or invited.
 
 Every change is made in the panel beside the chat: the name and purpose under **About**, and the rest under **Members**. The **Relationships** page gives owners an overview of all their relationships and lists what waits for their answer.
+
+### Permissions
+
+The owner who started the relationship chooses them for each of the other companies, in the form or later with **Permissions** beside the company under **Members**. A change counts at once, also for files that were shared before.
+
+| Permission | What it allows |
+| --- | --- |
+| **Add companies directly**, off at first | The company’s owner invites others without suggesting them first, and can cancel their own invitations. An invited company still has to accept. |
+| **Can delete: No files** | Nobody from the company deletes files, not even their own. |
+| **Can delete: Own files**, chosen at first | People delete what they shared themselves. The company’s owner and admins delete everything their company shared. |
+| **Can delete: All files** | The company’s owner and admins delete the files of every company. |
+
+The owner who started it can always invite companies and delete every file. The admins of that company delete only what it shared. A company that leaves and is invited again starts with the first settings.
 
 ### Older messages
 
@@ -236,7 +250,7 @@ A full backup needs both the database and the shared files. The database isn’t
 
 ### Upgrading an older demo
 
-The current schema and seed include all fourteen updates. Do not replay migrations after a fresh installation. For an older database, back it up, inspect its existing tables and apply only missing, applicable migrations in order.
+The current schema and seed include all fifteen updates. Do not replay migrations after a fresh installation. For an older database, back it up, inspect its existing tables and apply only missing, applicable migrations in order.
 
 | Migration in database/migrations | Purpose |
 | --- | --- |
@@ -254,6 +268,7 @@ The current schema and seed include all fourteen updates. Do not replay migratio
 | [012_demo_four_companies.sql](database/migrations/012_demo_four_companies.sql) | Demo data only. Adds Cedar Media and Cricket Fan App, a relationship of all four companies. Assumes the seeded IDs. |
 | [013_files_and_links.sql](database/migrations/013_files_and_links.sql) | Lets messages have files, folders and links. Links in earlier messages can be clicked, but aren’t listed in the right panel. |
 | [014_demo_files.sql](database/migrations/014_demo_files.sql) | Demo data only. Shares files and links in Cricket Fan App. Copy the sample files too, as in the installation above. Assumes the seeded IDs. |
+| [015_company_permissions.sql](database/migrations/015_company_permissions.sql) | Adds the permissions of each company in a relationship. They start as before, so nothing changes until an owner chooses. |
 
 ## 05 / Architecture and data flow
 
@@ -301,7 +316,7 @@ The current `office_chat_v2` schema has **25 tables**. It started with 21 tables
 | `companies`, `company_members`, `positions` | Organization, employee identity, active status, owner flag and directory role |
 | `projects`, `project_members` | Local projects and assignments. Project descriptions are restricted to assigned employees. |
 | `relationships` | The company that started each relationship, and when it was closed. The name and purpose are on its chat. |
-| `relationship_companies` | Each company in a relationship: its status, who asked, its own project, when it joined and which older messages are hidden from it |
+| `relationship_companies` | Each company in a relationship: its status, who asked, whether it may invite others, which files it may delete, its own project, when it joined and which older messages are hidden from it |
 | `conversations` | Chat type, name, purpose, project or relationship reference and creator |
 | `conversation_participants` | Who may read and send, admins of a relationship, and each member’s last read and last hidden message ID |
 | `messages` | Sender, conversation, body, category, body type, timestamps, the message it replies to, and who resolved it and when |
@@ -365,9 +380,9 @@ The browser calls `/api` on port 3000. Next.js forwards it to Express on port 40
 | GET /relationships/chats | List the relationships the caller is in, with their companies and people and what the caller may do. Owners also get invitations. |
 | GET /relationships/companies | List the other companies. Owner only. |
 | GET /relationships/waiting | Count the invitations and suggestions that wait for this owner’s answer. |
-| POST /relationships | Start a relationship. Pass name, purpose, companyIds, memberIds and an optional projectId. Owner only. |
+| POST /relationships | Start a relationship. Pass name, purpose, companyIds, memberIds and an optional projectId. permissions can hold can_invite and can_delete_files for each company ID. Owner only. |
 | POST /relationships/:id/answer | Pass accept and, to join, memberIds and an optional projectId. |
-| POST /relationships/:id/companies | Pass companyId and an action: invite, suggest, withdraw, remove or share. |
+| POST /relationships/:id/companies | Pass companyId and an action: invite, suggest, withdraw, remove, share or permit. With permit, also pass can_invite, can_delete_files (none, own or all) or both. |
 | POST /relationships/:id/details | Pass name and purpose. Starting owner only. |
 | POST /relationships/:id/leave or /close | Leave with the company’s people, or close it for every company. |
 | POST /relationships/:id/members | Pass memberId and in_chat to add or remove someone from the caller’s company. |

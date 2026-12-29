@@ -4,6 +4,7 @@ import { useContext, useState } from 'react';
 import { InboxContext } from '@/lib/api';
 import { useSave } from '@/lib/useSave';
 import { Picker, Status, useData } from './groupForms';
+import { PermissionFields } from './PermissionFields';
 import styles from './messages.module.css';
 
 // What owners can change about a relationship, beside its chat. The server lists the `actions` for each company.
@@ -30,8 +31,36 @@ export function AskFirst({ label, name, question, confirm, busy, error, onConfir
   );
 }
 
-// The buttons for a company that is in the relationship.
-export function CompanyActions({ relationship, company, onChange }) {
+// What a company may do, for the owner who started the relationship.
+function Permissions({ relationship, company, guide, onChange }) {
+  const { save, busy, error } = useSave();
+  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState({});
+  const { id, name } = company;
+
+  // Shows the choice right away, and saves one at a time.
+  function choose(change) {
+    if (busy) return;
+    setChosen(change);
+    save(`/relationships/${relationship.id}/companies`, { companyId: id, action: 'permit', ...change }, onChange);
+  }
+
+  return (
+    <>
+      <button type="button" className={styles.infoLink} aria-expanded={open} aria-label={`Permissions: ${name}`}
+        data-guide={guide} onClick={() => setOpen(!open)}>Permissions</button>
+      {open && (
+        <div className={`${styles.question} ${styles.permissions}`} role="group" aria-label={`Permissions: ${name}`}>
+          <PermissionFields value={{ ...company, ...(busy && chosen) }} onChange={choose} />
+          {error && <p className={styles.errorText} role="alert">{error}</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
+// The buttons for a company that is in the relationship. `guide` is what the guide calls its permissions.
+export function CompanyActions({ relationship, company, guide, onChange }) {
   const { save, ...state } = useSave();
   const { id, name, actions } = company;
   const act = (action) => () => save(`/relationships/${relationship.id}/companies`, { companyId: id, action }, onChange);
@@ -40,6 +69,9 @@ export function CompanyActions({ relationship, company, onChange }) {
       {actions.includes('share') && (
         <AskFirst label="Share older messages" name={name} confirm="Share" {...state} onConfirm={act('share')}
           question={`Let ${name} read everything written before it joined, from every company? This can’t be undone.`} />
+      )}
+      {actions.includes('permit') && (
+        <Permissions relationship={relationship} company={company} guide={guide} onChange={onChange} />
       )}
       {actions.includes('remove') && (
         <AskFirst label="Remove company" name={name} confirm="Remove" {...state} onConfirm={act('remove')}
@@ -51,7 +83,9 @@ export function CompanyActions({ relationship, company, onChange }) {
 
 const STATES = {
   suggested: ({ asked_by, asked_by_company }) => `Suggested by ${[asked_by, asked_by_company].filter(Boolean).join(' from ') || 'an owner'}`,
-  invited: () => 'Invited, hasn’t answered yet',
+  // Says who invited it if that wasn't the company that started the relationship.
+  invited: ({ asked_by, asked_by_company }, { started_by }) => (asked_by_company && asked_by_company !== started_by
+    ? `Invited by ${asked_by} from ${asked_by_company}, hasn’t answered yet` : 'Invited, hasn’t answered yet'),
   declined: () => 'Declined the invitation',
 };
 const INVITE = { suggested: 'Invite', declined: 'Invite again' };
@@ -70,10 +104,12 @@ export function WaitingCompany({ relationship, company, title, onChange }) {
     <li className={styles.waiting}>
       <span>
         <strong>{title ?? name}</strong>
-        <small>{STATES[status](company)}</small>
+        <small>{STATES[status](company, relationship)}</small>
       </span>
       {actions.includes('invite') && act('invite', INVITE[status])}
-      {actions.includes('withdraw') && act('withdraw', relationship.can_run ? WITHDRAW[status] : 'Take back')}
+      {actions.includes('withdraw')
+        && act('withdraw', status === 'suggested' && !relationship.can_run ? 'Take back' : WITHDRAW[status])}
+      {actions.includes('permit') && <Permissions relationship={relationship} company={company} onChange={onChange} />}
       {error && <p className={styles.errorText} role="alert">{error}</p>}
     </li>
   );
@@ -87,7 +123,7 @@ function AddCompany({ relationship, onChange }) {
 
   const others = data.filter(({ id }) => !relationship.companies.some((company) => company.id === id));
   if (!others.length) return <p className={styles.infoText}>Every company is already here.</p>;
-  const action = relationship.can_run ? 'invite' : 'suggest';
+  const action = relationship.can_invite ? 'invite' : 'suggest';
   return (
     <form className={styles.addCompany} onSubmit={(event) => {
       event.preventDefault();
@@ -95,13 +131,13 @@ function AddCompany({ relationship, onChange }) {
     }}>
       <Picker label="Company" none="Choose…" items={others} value={companyId} onChange={setCompanyId} disabled={busy} />
       <p className={styles.infoText}>
-        {relationship.can_run
+        {relationship.can_invite
           ? 'It can read messages from the moment it joins, and older ones once an owner shares them.'
           : `${relationship.started_by} started this relationship, so its owner decides.`}
       </p>
       {error && <p className={styles.errorText} role="alert">{error}</p>}
       <button type="submit" className={styles.primaryBtn} disabled={busy || !companyId}>
-        {relationship.can_run ? 'Send invitation' : 'Suggest'}
+        {relationship.can_invite ? 'Send invitation' : 'Suggest'}
       </button>
     </form>
   );
@@ -128,7 +164,7 @@ export function InviteCompany({ relationship, onChange }) {
     <section className={styles.infoSection}>
       <button type="button" className={styles.infoLink} aria-expanded={adding} data-guide="add-company"
         onClick={() => setAdding(!adding)}>
-        + {relationship.can_run ? 'Invite a company' : 'Suggest a company'}
+        + {relationship.can_invite ? 'Invite a company' : 'Suggest a company'}
       </button>
       {adding && <AddCompany relationship={relationship} onChange={(next) => { setAdding(false); onChange(next); }} />}
     </section>

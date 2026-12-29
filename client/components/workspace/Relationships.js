@@ -63,9 +63,9 @@ export default function Relationships() {
         <section className="workspace-card" data-guide="waiting">
           <h2>Waiting for your answer · {waiting}</h2>
           <ul className={styles.waitingList}>
-            {invitations.map(({ id, name, started_by }) => (
+            {invitations.map(({ id, name, invited_by }) => (
               <li key={id} className={styles.waiting}>
-                <span><strong>{name} <RelationshipBadge /></strong><small>{started_by} invites your company</small></span>
+                <span><strong>{name} <RelationshipBadge /></strong><small>{invited_by} invites your company</small></span>
                 <button type="button" className={styles.primaryBtn} aria-label={`Answer: ${name}`} onClick={() => open(id)}>
                   Answer
                 </button>

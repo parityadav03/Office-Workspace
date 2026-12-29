@@ -5,6 +5,7 @@ import { DemoMemberContext } from '@/lib/api';
 import { byCompany } from '@/lib/companies';
 import { useSave } from '@/lib/useSave';
 import { Actions, alwaysIncluded, Checklist, PEOPLE, Picker, Status, useData, youFirst } from './groupForms';
+import { PermissionList } from './PermissionFields';
 import RelationshipBadge from './RelationshipBadge';
 import { useRosters } from './RosterMembers';
 import { AddButton, Facts, madeBy, TickBar, TickList } from './TickList';
@@ -19,7 +20,7 @@ const OUR_PEOPLE = { ...PEOPLE, title: 'Your people' };
 const withStatus = ({ companies }, wanted) => companies.filter(({ status }) => status === wanted);
 
 export function describe(relationship) {
-  if (relationship.status === 'invited') return `${relationship.started_by} invites you · Answer`;
+  if (relationship.status === 'invited') return `${relationship.invited_by} invites you · Answer`;
   const joined = withStatus(relationship, 'joined');
   const people = joined.reduce((sum, company) => sum + company.people, 0);
   return `${joined.length} ${joined.length === 1 ? 'company' : 'companies'} · ${people} in chat · View details`;
@@ -56,12 +57,13 @@ function StartForm({ companies, people, projects, project, onOpen, onCancel }) {
   const [name, setName] = useState('');
   const [purpose, setPurpose] = useState('');
   const [companyIds, setCompanyIds] = useState([]);
+  const [permissions, setPermissions] = useState({});
   const [side, setSide] = useState(() => startWith(people, projects, project));
 
   return (
     <form className={styles.newGroup} aria-label="New relationship" onSubmit={(event) => {
       event.preventDefault();
-      save('/relationships', { name, purpose, companyIds, ...toSend(side) }, onOpen);
+      save('/relationships', { name, purpose, companyIds, permissions, ...toSend(side) }, onOpen);
     }}>
       <input className={styles.textInput} aria-label="Name" placeholder="Name of the project or work you share"
         value={name} onChange={(event) => setName(event.target.value)} maxLength={255} required disabled={busy} />
@@ -69,8 +71,14 @@ function StartForm({ companies, people, projects, project, onOpen, onCancel }) {
         placeholder="What will you do together?" value={purpose} onChange={(event) => setPurpose(event.target.value)}
         maxLength={2000} required disabled={busy} />
       <div className={styles.sides}>
-        <Checklist members={companies} ids={companyIds} onChange={setCompanyIds} disabled={busy} words={COMPANIES}
-          guide="companies" />
+        <div className={styles.side}>
+          <Checklist members={companies} ids={companyIds} onChange={setCompanyIds} disabled={busy} words={COMPANIES}
+            guide="companies" />
+          {companyIds.length > 0 && (
+            <PermissionList companies={companies.filter(({ id }) => companyIds.includes(id))} chosen={permissions}
+              onChange={setPermissions} disabled={busy} />
+          )}
+        </div>
         <OurSide people={people} projects={projects} value={side} onChange={setSide} disabled={busy} />
       </div>
       <p className={styles.formHint}>
@@ -86,7 +94,7 @@ function StartForm({ companies, people, projects, project, onOpen, onCancel }) {
 function AnswerForm({ invitation, people, projects, onOpen, onDecline }) {
   const { save, busy, error } = useSave();
   const [side, setSide] = useState(() => startWith(people, projects));
-  const { id, name, purpose, started_by, asked_at, asked_by, older_hidden } = invitation;
+  const { id, name, purpose, invited_by, asked_at, asked_by, older_hidden } = invitation;
   const answer = (body, done) => save(`/relationships/${id}/answer`, body, done);
 
   return (
@@ -94,7 +102,7 @@ function AnswerForm({ invitation, people, projects, onOpen, onDecline }) {
       <Facts items={[
         ['Name', <>{name} <RelationshipBadge /></>],
         ['Purpose', purpose],
-        ['Invited', `${madeBy(asked_at, asked_by)} from ${started_by}`],
+        ['Invited', `${madeBy(asked_at, asked_by)} from ${invited_by}`],
         ['In it now', withStatus(invitation, 'joined').map((company) => `${company.name} (${company.people})`).join(', ')],
         ['Also invited', withStatus(invitation, 'invited').filter(({ own }) => !own).map((company) => company.name).join(', ')],
         ['Older messages', older_hidden ? 'Hidden, until an owner who is in it shares them with you.' : 'You can read them all.'],

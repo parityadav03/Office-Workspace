@@ -183,7 +183,9 @@ function Members({ section, groups, roster, error, onChange }) {
                 {editing ? 'Done' : 'Manage members'}
               </button>
             )}
-            {company && <CompanyActions relationship={roster} company={company} onChange={onChange} />}
+            {company && (
+              <CompanyActions relationship={roster} company={company} guide={i === 1 ? 'permissions' : undefined} onChange={onChange} />
+            )}
           </People>
         );
       })}
