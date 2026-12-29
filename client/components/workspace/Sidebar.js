@@ -152,10 +152,11 @@ export function Sidebar({ open, owner, onNewGroup }) {
 
   return (
     <nav id="workspace-nav" className="workspace-nav" aria-label="Workspace" data-open={open}>
-      <button className="workspace-new" type="button" aria-current={creating ? 'page' : undefined} onClick={onNewGroup}>
+      <button className="workspace-new" type="button" aria-current={creating ? 'page' : undefined} data-guide="new-group"
+        onClick={onNewGroup}>
         <NavIcon name="plus" />New group
       </button>
-      <form className="workspace-search" role="search" onSubmit={(event) => event.preventDefault()}>
+      <form className="workspace-search" role="search" data-guide="search" onSubmit={(event) => event.preventDefault()}>
         <IconSearch size={15} />
         <input ref={searchRef} type="search" value={query} placeholder="Search chats and people"
           aria-label="Search chats and coworkers" onChange={(event) => setQuery(event.target.value)} />
@@ -163,7 +164,7 @@ export function Sidebar({ open, owner, onNewGroup }) {
 
       <div className="nav-pages">
         {PAGES.filter((page) => !page.ownerOnly || owner).map(({ href, link, icon }) => (
-          <NavLink key={href} href={href} aria-current={
+          <NavLink key={href} href={href} data-guide={href} aria-current={
             !creating && (pathname === href || pathname.startsWith(`${href}/`)) ? 'page' : undefined
           }>
             <NavIcon name={icon} />{link}
@@ -174,22 +175,24 @@ export function Sidebar({ open, owner, onNewGroup }) {
 
       {error && <p className="nav-note" role="alert">{error}</p>}
       {openError && <p className="nav-note" role="alert">{openError}</p>}
-      {SECTIONS.map(({ key, label, icon }) => (
-        <Section key={key} label={label} icon={icon} chats={chats.filter((chat) => sectionOf(chat) === key)}
-          openId={creating ? null : chatId} searching={Boolean(q)} empty={loading ? 'Loading…' : 'No chats yet'}>
-          {key === 'coworkers' && people.length > 0 && (
-            <>
-              <p className="nav-note">Start a chat</p>
-              {people.map(({ id, name, position, email }) => (
-                <button type="button" key={id} className="nav-chat" disabled={opening} onClick={() => openDirect({ id })}>
-                  <Avatar id={id} name={name} person />
-                  <span className="nav-name">{name} <small>{position || email}</small></span>
-                </button>
-              ))}
-            </>
-          )}
-        </Section>
-      ))}
+      <div data-guide="chats">
+        {SECTIONS.map(({ key, label, icon }) => (
+          <Section key={key} label={label} icon={icon} chats={chats.filter((chat) => sectionOf(chat) === key)}
+            openId={creating ? null : chatId} searching={Boolean(q)} empty={loading ? 'Loading…' : 'No chats yet'}>
+            {key === 'coworkers' && people.length > 0 && (
+              <>
+                <p className="nav-note">Start a chat</p>
+                {people.map(({ id, name, position, email }) => (
+                  <button type="button" key={id} className="nav-chat" disabled={opening} onClick={() => openDirect({ id })}>
+                    <Avatar id={id} name={name} person />
+                    <span className="nav-name">{name} <small>{position || email}</small></span>
+                  </button>
+                ))}
+              </>
+            )}
+          </Section>
+        ))}
+      </div>
       {q && search.loading && <p className="nav-note" role="status">Searching coworkers…</p>}
       {q && search.error && <p className="nav-note" role="alert">{search.error}</p>}
       {q && !search.loading && !search.error && !chats.length && !people.length && (

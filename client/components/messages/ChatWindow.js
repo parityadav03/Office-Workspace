@@ -452,7 +452,7 @@ export default function ChatWindow({ conversation, search, onSearch }) {
             </p>
           )}
 
-          <div className={styles.messages} ref={listRef}
+          <div className={styles.messages} ref={listRef} data-guide={messages.length ? 'messages' : undefined}
             onScroll={onScroll}>
             {loading && <p className={styles.emptyText} role="status">Loading messages…</p>}
             {historyError && <p className={styles.errorText} role="alert">{historyError}</p>}

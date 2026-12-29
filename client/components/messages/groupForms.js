@@ -33,7 +33,8 @@ export const PEOPLE = {
 };
 
 // `locked` maps the ID of anyone who can’t be unticked to the reason. `words` are for listing something else than people.
-export function Checklist({ members, ids, onChange, disabled, locked = {}, words = PEOPLE }) {
+// `guide` is what the guide calls this list.
+export function Checklist({ members, ids, onChange, disabled, guide, locked = {}, words = PEOPLE }) {
   const [query, setQuery] = useState('');
   const all = ids.length === members.length;
   // Starting from everyone, the chips name who is left out. Otherwise they name who is in.
@@ -58,7 +59,7 @@ export function Checklist({ members, ids, onChange, disabled, locked = {}, words
   return (
     <fieldset className={styles.checklist} disabled={disabled}>
       <legend>{words.title} · {ids.length} of {members.length} selected</legend>
-      <label className={styles.everyone}>
+      <label className={styles.everyone} data-guide={guide}>
         <input type="checkbox" checked={all} disabled={always.length === members.length} onChange={toggleEveryone}
           ref={(input) => { if (input) input.indeterminate = !all && ids.length > always.length; }} />
         {words.all}
@@ -93,11 +94,11 @@ export function Checklist({ members, ids, onChange, disabled, locked = {}, words
   );
 }
 
-export function Actions({ busy, disabled, label, cancel = 'Cancel', onCancel }) {
+export function Actions({ busy, disabled, label, cancel = 'Cancel', guide, onCancel }) {
   return (
     <div className={styles.formActions}>
       <button type="button" className={styles.ghostBtn} onClick={onCancel} disabled={busy}>{cancel}</button>
-      <button type="submit" className={styles.primaryBtn} disabled={busy || disabled}>{label}</button>
+      <button type="submit" className={styles.primaryBtn} data-guide={guide} disabled={busy || disabled}>{label}</button>
     </div>
   );
 }
@@ -158,11 +159,11 @@ export function RosterForm({
       <textarea className={`${styles.textInput} ${styles.purposeInput}`} aria-label="Group purpose"
         placeholder="Group purpose" value={purpose} onChange={(event) => setPurpose(event.target.value)}
         maxLength={2000} required disabled={busy} />
-      <Checklist members={youFirst(members, me)} ids={ids} onChange={setIds} disabled={busy} locked={locked} />
+      <Checklist members={youFirst(members, me)} ids={ids} onChange={setIds} disabled={busy} locked={locked} guide="people" />
       {ids.length < minimum && <p className={styles.formHint}>Select at least two other people.</p>}
       {hint && <p className={styles.formHint}>{hint}</p>}
       {error && <p className={styles.errorText} role="alert">{error}</p>}
-      <Actions busy={busy} onCancel={onCancel} label={busy ? busyLabel : label}
+      <Actions busy={busy} onCancel={onCancel} label={busy ? busyLabel : label} guide="create"
         disabled={!name.trim() || !purpose.trim() || ids.length < minimum} />
     </form>
   );

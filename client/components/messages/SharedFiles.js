@@ -110,11 +110,11 @@ export default function SharedFiles({ chatId, newest, search, scrollHere, onSear
 
   return (
     <section ref={section} className={styles.infoSection} aria-label="Files and links" aria-busy={!data && !error}>
-      <div className={styles.scope} role="group" aria-label="Where to look">
+      <div className={styles.scope} role="group" aria-label="Where to look" data-guide="files-scope">
         <button type="button" aria-pressed={!everywhere} onClick={() => change({ everywhere: false })}>This chat</button>
         <button type="button" aria-pressed={everywhere} onClick={() => change({ everywhere: true })}>All my chats</button>
       </div>
-      <form className={styles.fileSearch} role="search" onSubmit={(event) => event.preventDefault()}>
+      <form className={styles.fileSearch} role="search" data-guide="files-search" onSubmit={(event) => event.preventDefault()}>
         <IconSearch size={14} />
         <input type="search" value={text} placeholder="Search name, format or person" maxLength={100}
           aria-label="Search files, folders and links" onChange={({ target }) => change({ text: target.value })} />

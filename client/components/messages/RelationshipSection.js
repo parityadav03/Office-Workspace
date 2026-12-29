@@ -6,7 +6,7 @@ import { byCompany } from '@/lib/companies';
 import { useSave } from '@/lib/useSave';
 import { Actions, alwaysIncluded, Checklist, PEOPLE, Picker, Status, useData, youFirst } from './groupForms';
 import { useRosters } from './RosterMembers';
-import { Facts, madeBy, TickBar, TickList } from './TickList';
+import { AddButton, Facts, madeBy, TickBar, TickList } from './TickList';
 import styles from './messages.module.css';
 
 const COMPANIES = {
@@ -43,7 +43,7 @@ function OurSide({ people, projects, value, onChange, disabled }) {
           onChange={(id) => onChange(id ? startWith(people, projects, id) : { ...value, projectId: '' })} />
       )}
       <Checklist members={youFirst(people, me)} ids={value.ids} onChange={(ids) => onChange({ ...value, ids })}
-        disabled={disabled} locked={alwaysIncluded(people, me)} words={OUR_PEOPLE} />
+        disabled={disabled} locked={alwaysIncluded(people, me)} words={OUR_PEOPLE} guide="our-people" />
     </div>
   );
 }
@@ -68,7 +68,8 @@ function StartForm({ companies, people, projects, project, onOpen, onCancel }) {
         placeholder="What will you do together?" value={purpose} onChange={(event) => setPurpose(event.target.value)}
         maxLength={2000} required disabled={busy} />
       <div className={styles.sides}>
-        <Checklist members={companies} ids={companyIds} onChange={setCompanyIds} disabled={busy} words={COMPANIES} />
+        <Checklist members={companies} ids={companyIds} onChange={setCompanyIds} disabled={busy} words={COMPANIES}
+          guide="companies" />
         <OurSide people={people} projects={projects} value={side} onChange={setSide} disabled={busy} />
       </div>
       <p className={styles.formHint}>

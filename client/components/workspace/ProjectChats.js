@@ -17,7 +17,7 @@ function Box({ id, title, rows, add, children }) {
   const picked = rows.find((row) => row.id === chosen && row.details);
 
   return (
-    <section className={`workspace-card ${styles.optionBody}`} aria-labelledby={id}>
+    <section className={`workspace-card ${styles.optionBody}`} aria-labelledby={id} data-guide={id}>
       <h3 id={id}>{title}</h3>
       {picked && (
         <>

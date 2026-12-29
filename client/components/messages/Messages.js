@@ -28,7 +28,7 @@ export default function Messages() {
 
   return (
     <div className={styles.shell}>
-      <section className={`${styles.main} ${styles.empty}`}>
+      <section className={`${styles.main} ${styles.empty}`} data-guide={activeId ? undefined : 'home'}>
         {activeId && loading ? <p role="status">Loading chat…</p> : (
           <>
             <svg width="68" height="68" viewBox="0 0 68 68" fill="none" aria-hidden="true">

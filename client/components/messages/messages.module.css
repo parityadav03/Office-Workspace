@@ -539,7 +539,7 @@ span.quote { color: var(--muted); }
 button.quote { cursor: pointer; }
 button.quote:hover { background: light-dark(rgb(15 27 45 / 9%), rgb(255 255 255 / 12%)); }
 .quote strong { display: block; color: var(--brand-strong); font-weight: 600; }
-.quote span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.quote span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 
 .mention {
   padding: 0 3px;
@@ -676,6 +676,7 @@ button.quote:hover { background: light-dark(rgb(15 27 45 / 9%), rgb(255 255 255 
   padding: 4px 6px;
   border-bottom: 1px solid var(--line);
 }
+.pickButtons { display: flex; gap: 2px; }
 
 .styleBtn {
   display: flex;

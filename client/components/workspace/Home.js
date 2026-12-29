@@ -7,12 +7,12 @@ import NewUserHome from './NewUserHome';
 
 function RegularHome() {
   return (
-    <div className="workspace-page">
+    <div className="workspace-page" data-guide="home">
       <header className="workspace-page-header">
         <h1>Office OS Messages</h1>
         <p>Open a project discussion or pick up a conversation.</p>
       </header>
-      <div className="workspace-grid">
+      <div className="workspace-grid" data-guide="cards">
         <section className="workspace-card">
           <h2>Projects</h2>
           <p>Open your projects and their chats.</p>

@@ -9,14 +9,14 @@ import styles from '../messages/messages.module.css';
 
 const STATES = { invited: 'Invited', suggested: 'Suggested', declined: 'Declined' };
 
-function Card({ relationship }) {
+function Card({ relationship, guide }) {
   const { go } = useContext(InboxContext);
   const { name, purpose, started_by, companies, conversation_id } = relationship;
   return (
     <li className="workspace-card">
       <div className={styles.pageHeader}>
         <h2>{name}</h2>
-        <button type="button" className={styles.primaryBtn} aria-label={`Open chat ${name}`}
+        <button type="button" className={styles.primaryBtn} aria-label={`Open chat ${name}`} data-guide={guide}
           onClick={() => go(`/messages?conversation=${conversation_id}`)}>Open chat</button>
       </div>
       {purpose && <p>{purpose}</p>}
@@ -50,12 +50,16 @@ export default function Relationships() {
     <div className={`workspace-page ${styles.overview}`}>
       <header className={styles.pageHeader}>
         <h1>Relationships</h1>
-        {owner && <button type="button" className={styles.primaryBtn} onClick={() => open('new')}>New relationship</button>}
+        {owner && (
+          <button type="button" className={styles.primaryBtn} data-guide="new-relationship" onClick={() => open('new')}>
+            New relationship
+          </button>
+        )}
       </header>
       {!rosters && <Status loading={!error} />}
       <Status error={error} />
       {waiting > 0 && (
-        <section className="workspace-card">
+        <section className="workspace-card" data-guide="waiting">
           <h2>Waiting for your answer · {waiting}</h2>
           <ul className={styles.waitingList}>
             {invitations.map(({ id, name, started_by }) => (
@@ -79,7 +83,9 @@ export default function Relationships() {
         </p>
       )}
       <ul className={styles.cards}>
-        {joined.map((relationship) => <Card key={relationship.id} relationship={relationship} />)}
+        {joined.map((relationship, i) => (
+          <Card key={relationship.id} relationship={relationship} guide={i ? undefined : 'open-relationship'} />
+        ))}
       </ul>
     </div>
   );

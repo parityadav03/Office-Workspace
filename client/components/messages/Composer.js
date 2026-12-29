@@ -155,7 +155,7 @@ export default function Composer({
         </div>
       )}
       <div className={styles.toolbar}>
-        <label className={styles.styleBtn}>
+        <label className={styles.styleBtn} data-guide="kind">
           <span className={styles.dot} style={{ background: KINDS[kind].dot }} />
           <select
             value={kind}
@@ -170,13 +170,15 @@ export default function Composer({
           </select>
           <IconChevronDown size={14} />
         </label>
-        <PickButton label="Files" hint="Attach files" icon={IconPaperclip} disabled={sending} onPick={attachments.addFiles} />
-        <PickButton label="Folder" hint="Attach a folder" icon={IconFolder} folder disabled={sending} onPick={attachments.addFolder} />
+        <div className={styles.pickButtons} data-guide="attach">
+          <PickButton label="Files" hint="Attach files" icon={IconPaperclip} disabled={sending} onPick={attachments.addFiles} />
+          <PickButton label="Folder" hint="Attach a folder" icon={IconFolder} folder disabled={sending} onPick={attachments.addFolder} />
+        </div>
       </div>
       <AttachedFiles attachments={attachments} disabled={sending} />
       {active && <Suggestions options={suggestions} active={active} onPick={pick} />}
 
-      <form className={styles.composerRow} onSubmit={submit}>
+      <form className={styles.composerRow} data-guide={disabled ? undefined : 'write'} onSubmit={submit}>
         <input
           ref={inputRef}
           className={styles.composerInput}

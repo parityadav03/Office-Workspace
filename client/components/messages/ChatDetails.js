@@ -177,7 +177,8 @@ function Members({ section, groups, roster, error, onChange }) {
             note={company?.older_hidden && `Can’t read messages from before ${shortDate(company.joined_at)}`}
             panel={i === 0 && editing && <MembersPanel kind={section} roster={roster} onChange={onChange} />}>
             {i === 0 && roster?.can_manage && (
-              <button type="button" className={styles.infoLink} aria-expanded={editing} onClick={() => setManaging(!editing)}>
+              <button type="button" className={styles.infoLink} aria-expanded={editing} data-guide="manage-members"
+                onClick={() => setManaging(!editing)}>
                 {editing ? 'Done' : 'Manage members'}
               </button>
             )}
@@ -253,7 +254,7 @@ export default function ChatDetails({
         <IconBack size={14} />Back to chat
       </button>
       <About conversation={conversation} section={section} details={details} roster={roster} onChange={onChange} />
-      <section className={styles.infoSection}>
+      <section className={styles.infoSection} data-guide="show">
         <h3 className={styles.infoLabel}>Show</h3>
         {filters.map(({ key, label, dot }) => (
           <button type="button" key={key} className={styles.showRow} aria-pressed={show === key} onClick={() => onShow(key)}>
@@ -265,7 +266,7 @@ export default function ChatDetails({
       </section>
       {error && <p className={styles.errorText} role="alert">{error}</p>}
       <div ref={box}>
-        <div className={styles.panelButtons}>
+        <div className={styles.panelButtons} data-guide="panel-buttons">
           <PanelButton title="Members" icon={<IconUsers size={16} />} count={details?.members.length} hints={faces}
             note={waiting.length > 0 && `${waiting.length} waiting`} disabled={!details}
             open={opened === 'members'} onClick={() => toggle('members')} />

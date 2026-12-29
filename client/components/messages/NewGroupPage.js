@@ -31,7 +31,7 @@ export default function NewGroupPage({ start, owner, onClose, onCreated }) {
         <h1>New group</h1>
         <button type="button" className={styles.ghostBtn} onClick={onClose}>Close</button>
       </header>
-      <div className={styles.options}>
+      <div className={styles.options} data-guide={section ? undefined : 'options'}>
         {SECTIONS.map(({ key, label, hint }) => (
           <button type="button" key={key} className={styles.optionToggle} aria-expanded={section === key}
             aria-controls="new-group-panel" onClick={() => toggle(key)}>
@@ -40,7 +40,7 @@ export default function NewGroupPage({ start, owner, onClose, onCreated }) {
           </button>
         ))}
       </div>
-      <section id="new-group-panel" className={`workspace-card ${styles.optionBody}`} hidden={!section}
+      <section id="new-group-panel" className={`workspace-card ${styles.optionBody}`} hidden={!section} data-guide="panel"
         aria-label={SECTIONS.find((item) => item.key === section)?.label}>
         {section === 'coworkers' && <NewGroupForm onCreated={onCreated} onCancel={onClose} />}
         {section === 'team' && <RosterSection kind="teams" start={roster} onOpen={onCreated} />}

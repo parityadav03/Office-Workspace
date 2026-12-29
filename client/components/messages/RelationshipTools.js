@@ -126,7 +126,8 @@ export function InviteCompany({ relationship, onChange }) {
   const [adding, setAdding] = useState(false);
   return (
     <section className={styles.infoSection}>
-      <button type="button" className={styles.infoLink} aria-expanded={adding} onClick={() => setAdding(!adding)}>
+      <button type="button" className={styles.infoLink} aria-expanded={adding} data-guide="add-company"
+        onClick={() => setAdding(!adding)}>
         + {relationship.can_run ? 'Invite a company' : 'Suggest a company'}
       </button>
       {adding && <AddCompany relationship={relationship} onChange={(next) => { setAdding(false); onChange(next); }} />}

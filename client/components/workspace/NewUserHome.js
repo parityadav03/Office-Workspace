@@ -237,14 +237,14 @@ export default function NewUserHome({ me }) {
   const chat = useOpenChat();
   const conversations = useData('/conversations');
   return (
-    <div className="workspace-page">
+    <div className="workspace-page" data-guide="home">
       <header className="workspace-page-header">
         <h1>Welcome to {me.company}, {me.name}</h1>
         <p>Open a box to see who and what you can reach.</p>
         {chat.error && <p className={styles.error} role="alert">{chat.error}</p>}
       </header>
       {/* Separate columns, so opening a box only moves the ones below it. */}
-      <div className={styles.columns}>
+      <div className={styles.columns} data-guide="boxes">
         <div>
           <Coworkers chat={chat} />
           <Projects />

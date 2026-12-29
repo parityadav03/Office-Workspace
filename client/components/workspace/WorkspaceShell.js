@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { DemoMemberContext, InboxContext, OwnerContext, request } from '@/lib/api';
 import NewGroupPage from '../messages/NewGroupPage';
 import { useInbox } from '../messages/useInbox';
+import Guide from './Guide';
 import NavIcon from './NavIcon';
 import { NavLink, PageTitle, Sidebar } from './Sidebar';
 import ThemeToggle from './ThemeToggle';
@@ -60,14 +61,15 @@ export default function WorkspaceShell({ children }) {
     setMemberId(DEMO_MEMBERS.some((member) => member.id === saved) ? saved : '3');
   }, []);
 
-  const [ownerId, setOwnerId] = useState(null);
-  const owner = Boolean(memberId && ownerId === memberId);
+  const [profile, setProfile] = useState(null);
+  const me = profile?.id === memberId ? profile : null; // Not the person chosen before.
+  const owner = Boolean(me?.is_owner);
   useEffect(() => {
     if (!memberId) return;
     const controller = new AbortController();
     request(memberId, '/me', { signal: controller.signal })
-      .then(me => { if (!controller.signal.aborted) setOwnerId(me.is_owner ? memberId : null); })
-      .catch(() => { if (!controller.signal.aborted) setOwnerId(null); });
+      .then(data => { if (!controller.signal.aborted) setProfile(data); })
+      .catch(() => { if (!controller.signal.aborted) setProfile(null); });
     return () => controller.abort();
   }, [memberId]);
 
@@ -131,6 +133,7 @@ export default function WorkspaceShell({ children }) {
         <Suspense><PageTitle /></Suspense>
         <div className="workspace-tools">
           <ThemeToggle />
+          <Guide key={memberId} memberId={memberId} isNew={me?.has_sent_message === false} />
           <label className="workspace-demo">
             <span>Demo user</span>
             <select aria-label="Demo user" disabled={!memberId} value={memberId ?? '3'} onChange={selectMember}>

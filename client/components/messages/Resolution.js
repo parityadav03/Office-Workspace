@@ -32,7 +32,7 @@ export default function Resolution({ message, onToggle }) {
           <IconCheck size={11} />Resolved by {resolved_by === me ? 'you' : resolved_by_name ?? 'a former member'}
         </span>
       )}
-      <button type="button" className={styles.resolveBtn} disabled={busy} onClick={toggle}
+      <button type="button" className={styles.resolveBtn} disabled={busy} data-guide={resolved_at ? undefined : 'resolve'} onClick={toggle}
         aria-label={resolved_at ? `Reopen ${what}` : `Mark ${what} as resolved`}>
         {resolved_at ? 'Reopen' : 'Mark as resolved'}
       </button>

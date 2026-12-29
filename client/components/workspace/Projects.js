@@ -74,15 +74,15 @@ export default function Projects({ projectId }) {
       {current?.error && <p role="alert">{current.error}</p>}
       {Array.isArray(current?.data) && (current.data.length ? (
         <ul className="workspace-grid project-grid">
-          {current.data.map(({ id, name, company, description }) => (
-            <li className="workspace-card" key={id}>
+          {current.data.map(({ id, name, company, description }, i) => (
+            <li className="workspace-card" key={id} data-guide={i ? undefined : 'project'}>
               <h2><Link href={`/projects/${id}`}>{name}</Link></h2>
               <p>{company}</p>
               {description && <Description text={description} />}
             </li>
           ))}
         </ul>
-      ) : <p>No projects available.</p>)}
+      ) : <p data-guide="no-project">No projects available.</p>)}
     </div>
   );
 }

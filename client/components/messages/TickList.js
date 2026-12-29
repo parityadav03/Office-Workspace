@@ -11,12 +11,15 @@ function TickRow({ name, text, enabled, checked = false, onChange }) {
   );
 }
 
+// The guide points at the first row that can be used.
+const guideFor = (name, row, rows) => (row === rows.find(({ enabled }) => enabled) ? name : undefined);
+
 // One row for each thing that can be looked at. Ticking one shows it below the options.
 export function TickList({ label, rows, onPick }) {
   return (
     <ul className={styles.rosterList} aria-label={label}>
       {rows.map((row) => (
-        <li key={row.id}><TickRow {...row} onChange={() => onPick(row.id)} /></li>
+        <li key={row.id} data-guide={guideFor('tick', row, rows)}><TickRow {...row} onChange={() => onPick(row.id)} /></li>
       ))}
     </ul>
   );
@@ -29,13 +32,14 @@ export function CreateList({ rows, onCreate }) {
     <section className={styles.createList} aria-labelledby="no-chat-yet">
       <h3 id="no-chat-yet">No chat yet</h3>
       <ul className={styles.rosterList}>
-        {rows.map(({ id, name, text, enabled }) => (
-          <li key={id} className={styles.rosterRow} data-disabled={!enabled} onClick={enabled ? () => onCreate(id) : undefined}>
+        {rows.map((row) => (
+          <li key={row.id} className={styles.rosterRow} data-disabled={!row.enabled} data-guide={guideFor('plus', row, rows)}
+            onClick={row.enabled ? () => onCreate(row.id) : undefined}>
             <span className={styles.plusBox} aria-hidden="true" />
-            {name}
-            {enabled
-              ? <button type="button" className={styles.dashed} aria-label={`Create chat for ${name}`}>+ Create chat</button>
-              : <small>{text}</small>}
+            {row.name}
+            {row.enabled
+              ? <button type="button" className={styles.dashed} aria-label={`Create chat for ${row.name}`}>+ Create chat</button>
+              : <small>{row.text}</small>}
           </li>
         ))}
       </ul>
@@ -58,7 +62,8 @@ export function AddButton({ label, hint, faded, start }) {
   return (
     <div className={styles.addSomething}>
       {hint && <p className={styles.formHint}>{hint}.</p>}
-      <button type="button" className={styles.dashed} data-faded={faded} disabled={!start} onClick={start}>+ {label}</button>
+      <button type="button" className={styles.dashed} data-faded={faded} data-guide={start && 'add'} disabled={!start}
+        onClick={start}>+ {label}</button>
     </div>
   );
 }

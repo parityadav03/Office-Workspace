@@ -144,7 +144,9 @@ export default function FileView({ chatId, shared, messageId, fileId, onBack, on
           <button type="button" className={styles.ghostBtn} disabled={loading} onClick={download}>
             <IconDownload size={14} />{loading ? 'Downloading…' : `Download${whole ? ' all as .zip' : ''}`}
           </button>
-          <button type="button" className={styles.ghostBtn} onClick={onShowInChat}><IconChat size={14} />Show in chat</button>
+          <button type="button" className={styles.ghostBtn} data-guide="show-in-chat" onClick={onShowInChat}>
+            <IconChat size={14} />Show in chat
+          </button>
           {data.can_delete && (
             <AskFirst key={fileId} label="Delete" name={name} confirm="Delete" {...deleting}
               question={`Delete ${whole ? `this folder with ${countFiles(inFolder.length)}` : 'this file'} for everyone in the chat? This can’t be undone.`}
