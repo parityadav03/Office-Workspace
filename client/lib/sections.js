@@ -1,4 +1,4 @@
-// The left panel's sections. Every chat belongs to exactly one.
+// The sections of chats, which are options on the bar at the left. Every chat belongs to exactly one.
 export const SECTIONS = [
   { key: 'coworkers', label: 'Coworkers', icon: 'person', hint: 'One-to-one chats and groups with coworkers' },
   { key: 'teams', label: 'Teams', icon: 'groups', hint: 'One chat for each of your teams' },

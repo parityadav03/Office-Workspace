@@ -6,6 +6,7 @@ import { InboxContext, post, RETRY_DELAY_MS, useApi } from '@/lib/api';
 import { avatarColor, initials } from '@/lib/format';
 import { chatPath } from '@/lib/paths';
 import { useAttachments } from '@/lib/useAttachments';
+import NavIcon from '../workspace/NavIcon';
 import ChatDetails, { describeFilter, useDetails } from './ChatDetails';
 import Composer from './Composer';
 import FileView from './FileView';
@@ -60,6 +61,9 @@ async function loadBack(fetchPage, before, until) {
 
 const isAtEnd = (list) => list.scrollHeight - list.clientHeight - list.scrollTop < 48;
 
+// In a narrow window the details take the place of the chat. messages.module.css has the same width.
+const isNarrow = () => window.matchMedia('(max-width: 1220px)').matches;
+
 const SUBTITLE = {
   project_team: 'Project chat',
   group: 'Group chat',
@@ -93,7 +97,7 @@ export default function ChatWindow({ conversation, search, onSearch }) {
   const { messagingEvents, go } = useContext(InboxContext);
   const { goal, file } = useAddress();
   const fileOpen = Boolean(file);
-  const [fromSearch] = useState(Boolean(goal || file)); // This chat was opened by something found in another one.
+  const [fromSearch] = useState(search.everywhere && Boolean(goal || file)); // Something found in another chat opened this one.
   const attachments = useAttachments(conversation.id);
   const [dropping, setDropping] = useState(false);
   const { details, error: detailsError, reload } = useDetails(conversation);
@@ -106,7 +110,8 @@ export default function ChatWindow({ conversation, search, onSearch }) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const [refreshError, setRefreshError] = useState('');
-  const [showDetails, setShowDetails] = useState(false); // Only matters when there is no room for both.
+  // Closed at first in every chat, except that a search goes on beside what it found.
+  const [showDetails, setShowDetails] = useState(() => fromSearch && !isNarrow());
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const readMarker = useRef(null);
@@ -298,8 +303,11 @@ export default function ChatWindow({ conversation, search, onSearch }) {
     };
   }, [api, id, hasUnread, lastId, latest, loading, messagingEvents]);
 
+  // Shows the chat again after a click in the details that took its place.
+  const makeWay = () => { if (isNarrow()) setShowDetails(false); };
+
   function filterBy(next) {
-    setShowDetails(false);
+    makeWay();
     if (next === show) return;
     setShow(next);
     setHistory(EMPTY);
@@ -359,13 +367,13 @@ export default function ChatWindow({ conversation, search, onSearch }) {
 
   function openFile(chatId, messageId, fileId) {
     openedFrom.current = document.activeElement;
-    setShowDetails(false);
+    makeWay();
     go(chatPath(chatId, { message: messageId, file: fileId }));
   }
 
   function showInChat(chatId, messageId) {
     if (chatId !== id || file) return go(chatPath(chatId, { message: messageId }));
-    flushSync(() => setShowDetails(false)); // The list has to be on screen to scroll it.
+    flushSync(makeWay); // The list has to be on screen to scroll it.
     openQuote(messageId);
   }
 
@@ -446,8 +454,11 @@ export default function ChatWindow({ conversation, search, onSearch }) {
               <div className={styles.chatSub}>{subtitle}</div>
             </div>
             <span className={shared ? styles.external : styles.internal}>{shared ? 'External' : 'Internal'}</span>
-            <button type="button" className={`${styles.ghostBtn} ${styles.detailsToggle}`} aria-expanded={showDetails}
-              aria-controls="chat-details" onClick={() => setShowDetails(true)}>Details</button>
+            <button type="button" className={`${styles.ghostBtn} ${styles.detailsToggle}`} title="Details" aria-label="Details"
+              aria-expanded={showDetails} aria-controls="chat-details" data-guide="details"
+              onClick={() => setShowDetails(!showDetails)}>
+              <NavIcon name="menu" />
+            </button>
           </header>
 
           {show !== 'all' && (

@@ -15,15 +15,14 @@ export const PARTS = [
         text: 'Shortcuts to your projects and your chats. Home, on the left, always brings you back here.',
       },
       { at: 'new-group', side: 'right', title: 'New group', text: 'Use it to talk with several people at once.' },
-      { at: 'search', side: 'right', title: 'Search', text: 'Use it to find a chat, or to write to one person.' },
-      { at: '/projects', side: 'right', title: 'Browse projects', text: 'Use it to read about a project and see its chats.' },
       {
-        at: '/relationships', side: 'right', title: 'Manage relationships',
-        text: 'Use it to work with other companies and to answer their invitations.',
+        at: 'sections', side: 'right', title: 'Choose what you see',
+        text: 'Click one of these four to see only those chats. Home brings all of them back.',
       },
+      { at: 'search', side: 'right', title: 'Search', text: 'Use it to find a chat, or to write to one person.' },
       {
         at: 'chats', side: 'right', title: 'Your chats',
-        text: 'All your chats are in these boxes. A blue number means unread messages, an @ means someone called you or replied to you.',
+        text: 'The newest is on top. A blue number means unread messages, an @ means someone called you or replied to you.',
       },
       {
         at: 'help', side: 'bottom', title: 'Need help again?',
@@ -127,6 +126,10 @@ export const PARTS = [
       {
         at: 'messages', side: 'inside', title: 'Answer a message',
         text: 'Point at a message and click the arrow beside it to reply to exactly that one.',
+      },
+      {
+        at: 'details', side: 'bottom', title: 'More about this chat',
+        text: 'Click it to see who is in the chat and what was shared, or to show only some of the messages.',
       },
       { at: 'show', side: 'left', title: 'Show', text: 'Use it to see only issues, errors or suggestions.' },
       {

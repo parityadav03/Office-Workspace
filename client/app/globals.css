@@ -19,6 +19,8 @@ body {
   --os-hover: light-dark(#f4f7fb, #1c1c1c);
   --os-canvas: light-dark(#f4f7fb, #000);
   --os-thumb: light-dark(#8a98ab, #5f5f5f);
+  --os-rail: 76px; /* The bar with New group and the pages */
+  --os-side: 340px; /* That bar and the list of chats */
   --os-panel: 320px;
   --os-header: 52px;
   --os-shadow: 0 1px 2px light-dark(rgb(15 27 45 / 5%), rgb(0 0 0 / 30%));
@@ -32,22 +34,21 @@ body {
 :focus-visible { outline: 2px solid var(--os-active); outline-offset: 2px; }
 .workspace {
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
+  grid-template-columns: var(--os-side) minmax(0, 1fr);
   grid-template-rows: var(--os-header) minmax(0, 1fr);
   height: 100dvh;
 }
 .workspace-brand, .workspace-header { background: var(--os-surface); }
 .workspace-brand, .workspace-header { border-bottom: 1px solid var(--os-line); }
-.workspace-brand, .workspace-nav { border-right: 1px solid var(--os-line); }
-.workspace-brand a, .workspace-header, .workspace-nav a, .nav-heading, .nav-chat,
-.workspace-new, .workspace-demo, .workspace-search {
+.workspace-brand, .workspace-side, .workspace-rail { border-right: 1px solid var(--os-line); }
+.workspace-brand a, .workspace-header, .nav-chat, .nav-line, .workspace-demo, .workspace-search {
   display: flex;
   align-items: center;
 }
 .workspace-brand a {
   height: 100%;
   gap: 10px;
-  padding: 0 10px;
+  padding-right: 10px;
   text-decoration: none;
 }
 .os-mark, .demo-avatar {
@@ -59,8 +60,9 @@ body {
   font-size: 12px;
 }
 .os-mark {
-  width: 25px;
-  height: 25px;
+  width: 26px;
+  height: 26px;
+  margin: 0 calc((var(--os-rail) - 26px) / 2); /* In the middle above the bar */
   font-size: 12.5px;
   border-radius: 7px;
   box-shadow: 0 2px 6px -1px rgb(14 165 233 / 45%);
@@ -80,24 +82,28 @@ body {
   line-height: 1.4;
   border: 1px solid var(--os-border);
   border-radius: 8px;
-  background: var(--os-surface);
+  background: var(--os-canvas);
   color: var(--os-muted);
+  /* It stays at the top, and the shadow covers the chats that are scrolled past it. */
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  box-shadow: 0 0 0 8px var(--os-surface);
 }
 .workspace-search svg { width: 15px; height: 15px; flex-shrink: 0; }
-.workspace-search:focus-within { border-color: var(--os-blue); box-shadow: 0 0 0 3px var(--os-wash); }
+.workspace-search:focus-within { border-color: var(--os-blue); box-shadow: 0 0 0 3px var(--os-wash), 0 0 0 8px var(--os-surface); }
 .workspace-search input {
   width: 100%; min-width: 0; border: 0; outline: none; padding: 0;
   font: inherit; color: var(--os-ink); background: transparent;
 }
 .workspace-search input::placeholder { color: var(--os-muted); }
-.workspace-new, .workspace-demo select, .menu-toggle, .theme-toggle {
+.workspace-demo select, .menu-toggle, .theme-toggle {
   border: 1px solid var(--os-border); border-radius: 8px;
   height: 28px; padding: 0 12px; color: var(--os-ink);
   background: var(--os-surface); font: inherit; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer;
 }
-.workspace-new { gap: 6px; white-space: nowrap; }
-.workspace-new svg, .menu-toggle svg { width: 14px; height: 14px; }
-.workspace-new:hover, .workspace-demo select:hover, .theme-toggle:hover { background: var(--os-hover); }
+.menu-toggle svg { width: 14px; height: 14px; }
+.workspace-demo select:hover, .theme-toggle:hover { background: var(--os-hover); }
 .workspace-tools { display: flex; align-items: center; gap: 14px; margin-left: auto; }
 .theme-toggle { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; }
 /* Both icons are in the same place. The moon shows in the light look, the sun in the dark one. */
@@ -108,57 +114,66 @@ body {
 .workspace-demo { gap: 8px; white-space: nowrap; font-size: 12px; color: var(--os-muted); }
 .workspace-demo select { padding: 0 6px; max-width: 170px; text-overflow: ellipsis; }
 .demo-avatar { width: 32px; height: 32px; border-radius: 50%; margin-left: 4px; }
-/* The space for the scrollbar is always kept, so nothing moves sideways when a section opens. */
-.workspace-nav { overflow: auto; padding: 10px 2px 12px 10px; scrollbar-gutter: stable; scrollbar-width: thin; }
-/* Each section of chats is a box of its own, and so are the pages above them. */
-.nav-section, .nav-pages {
-  margin-top: 8px; padding: 4px; border: 1px solid var(--os-line); border-radius: 12px;
-  background: var(--os-surface); box-shadow: var(--os-shadow);
+/* The bar, and beside it the search with the chats. */
+.workspace-side { display: flex; min-height: 0; }
+.workspace-rail, .workspace-nav { background: var(--os-surface); }
+.workspace-rail { flex: none; width: var(--os-rail); padding: 8px 3px; overflow-y: auto; scrollbar-width: none; }
+.rail-item {
+  display: grid; justify-items: center; gap: 4px; width: 100%; margin-bottom: 6px; padding: 6px 0;
+  border: 0; border-radius: 10px; background: none; color: var(--os-text);
+  font: inherit; font-size: 10.5px; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer;
 }
-.workspace-nav a, .nav-heading, .nav-chat {
-  min-height: 36px; gap: 10px; padding: 4px 8px;
-  color: var(--os-ink); text-decoration: none; border-radius: 9px;
-  font-size: 14px; font-weight: 550; line-height: 1.2;
-  margin-bottom: 1px;
+.rail-item:hover { background: var(--os-hover); }
+.rail-item:focus-visible { outline-offset: -2px; }
+.rail-item[aria-current] { color: var(--os-active); }
+.rail-icon {
+  position: relative; display: grid; place-items: center; width: 38px; height: 32px; border-radius: 10px; color: var(--os-muted);
 }
-.workspace-nav svg { color: var(--os-muted); }
-.workspace-nav a svg { width: 18px; height: 18px; margin: 0 4px; }
-.workspace-nav a:hover, .nav-heading:hover, .nav-chat:hover { background: var(--os-hover); }
-.workspace-nav a[aria-current] { background: var(--os-strong); color: white; font-weight: 650; }
-.workspace-nav a[aria-current] svg { color: inherit; }
-.workspace-nav a[aria-current] .nav-avatar { box-shadow: 0 0 0 1.5px rgb(255 255 255 / 85%); }
-.workspace-nav a[aria-current] .nav-badge:not(.nav-alert) { background: white; color: var(--os-strong); }
-.nav-heading, .nav-chat { width: 100%; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
-.nav-heading { font-size: 14.5px; font-weight: 700; }
-.nav-heading > svg { width: 14px; height: 14px; }
-.nav-heading[aria-expanded=false] > svg { transform: rotate(-90deg); }
-.nav-heading[data-current=true] { color: var(--os-active); }
-.nav-icon {
-  display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 8px; background: var(--os-wash);
+.rail-new .rail-icon { border: 1px solid var(--os-blue); background: var(--os-wash); color: var(--os-active); }
+.rail-item[aria-current] .rail-icon { background: var(--os-strong); color: white; }
+.rail-icon .nav-badge {
+  position: absolute; top: -6px; left: 25px; min-width: 18px; height: 18px; margin: 0; padding: 0 5px;
+  box-shadow: 0 0 0 2px var(--os-surface);
 }
-.nav-icon svg { width: 16px; height: 16px; color: var(--os-active); }
-.nav-count { color: var(--os-muted); font-size: 12px; font-weight: 600; }
+.rail-icon .nav-alert { right: 25px; left: auto; }
+/* The space for the scrollbar is always kept, so nothing moves sideways when the list gets longer. */
+.workspace-nav {
+  flex: 1; min-width: 0; overflow: auto; padding: 8px 2px 12px 10px; scrollbar-gutter: stable; scrollbar-width: thin;
+}
+.nav-list { margin-top: 8px; }
+.nav-chat {
+  width: 100%; min-height: 54px; gap: 10px; margin-bottom: 2px; padding: 4px 8px; border: 0; border-radius: 10px;
+  background: none; color: var(--os-ink); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1.2;
+  text-align: left; text-decoration: none; cursor: pointer;
+}
+.nav-chat:hover { background: var(--os-hover); }
+.nav-chat[aria-current] { background: var(--os-strong); color: white; font-weight: 650; }
+.nav-chat[aria-current] .nav-avatar { box-shadow: 0 0 0 1.5px rgb(255 255 255 / 85%); }
+.nav-chat[aria-current] .nav-badge:not(.nav-alert) { background: white; color: var(--os-strong); }
 .nav-avatar {
-  display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 7px;
-  color: white; font-size: 11px; font-weight: 700; line-height: 1;
+  display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 9px;
+  color: white; font-size: 12.5px; font-weight: 700; line-height: 1;
 }
 .nav-avatar[data-person=true] { border-radius: 50%; }
-.nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
-.nav-name small { color: var(--os-muted); font-size: 12px; }
+/* A chat's name with the time, and below it the last message with what is unread. */
+.nav-lines { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.nav-line { gap: 6px; min-width: 0; min-height: 20px; }
+.nav-name, .nav-last { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+.nav-last, .nav-time { color: var(--os-muted); font-weight: 450; }
+.nav-last { font-size: 12.5px; }
+.nav-time { flex-shrink: 0; margin-left: auto; font-size: 11.5px; }
 /* The R of a relationship comes right after the name, and a long name is cut before it. */
 .nav-name:has(+ .relationship-badge) { flex: 0 1 auto; }
-.nav-name + .relationship-badge { margin-left: -4px; }
 .nav-chat[data-unread=true] { font-weight: 700; }
+.nav-chat[data-unread=true] .nav-last { color: var(--os-ink); font-weight: 600; }
+.nav-chat[aria-current] :is(.nav-last, .nav-time) { color: white; }
 .nav-badge {
   display: grid; place-items: center; flex-shrink: 0; min-width: 20px; height: 20px; margin-left: auto; padding: 0 6px;
   border-radius: 999px; background: var(--os-strong); color: white; font-size: 11px; font-weight: 700;
 }
 .nav-alert { background: #fcd34d; color: #6b3f00; font-size: 11px; line-height: 1; }
-.nav-alert + .nav-badge { margin-left: -5px; }
+.nav-line .nav-alert + .nav-badge { margin-left: -2px; }
 .nav-note { margin: 3px 8px 6px; font-size: 12px; color: var(--os-muted); }
-.workspace-nav .workspace-new { width: 100%; justify-content: center; height: 36px; margin-bottom: 8px; font-size: 14px; font-weight: 650; }
-.workspace-nav .workspace-new svg { color: var(--os-active); stroke-width: 2.4; }
-.workspace-nav .workspace-new[aria-current] { background: var(--os-wash); border-color: var(--os-blue); color: var(--os-active); }
 .workspace-main { min-width: 0; min-height: 0; overflow: auto; }
 .menu-toggle, .menu-scrim { display: none; }
 
@@ -221,7 +236,9 @@ button.workspace-action { background: var(--os-surface); font-family: inherit; l
   position: fixed; z-index: 10; position-anchor: --guide; position-visibility: anchors-visible;
 }
 .guide-ring {
-  top: calc(anchor(top) - 4px); right: calc(anchor(right) - 4px); bottom: calc(anchor(bottom) - 4px); left: calc(anchor(left) - 4px);
+  --edge: 2px; /* What reaches the edge of the window keeps its whole ring. */
+  top: max(anchor(top) - 4px, var(--edge)); right: max(anchor(right) - 4px, var(--edge));
+  bottom: max(anchor(bottom) - 4px, var(--edge)); left: max(anchor(left) - 4px, var(--edge));
   border: 2px solid var(--os-blue); border-radius: 12px; pointer-events: none;
 }
 .guide {
@@ -260,25 +277,24 @@ button.workspace-action { background: var(--os-surface); font-family: inherit; l
   .workspace-brand { display: none; }
   .workspace-brand a { padding-left: 66px; }
   .workspace-brand svg { display: none; }
+  .os-mark { margin: 0; }
   .menu-toggle { display: grid; place-items: center; padding: 0; width: 44px; flex: none; color: var(--os-muted); }
   .workspace-header { padding: 0 12px; gap: 8px; }
-  .workspace-new, .workspace-demo select, .menu-toggle { height: 44px; }
+  .workspace-demo select, .menu-toggle { height: 44px; }
   .workspace-demo > span:first-child { display: none; }
   .workspace-search { height: 44px; }
-  .workspace-nav, .menu-scrim { display: none; position: fixed; inset: var(--os-header) 0 0; z-index: 5; }
+  .workspace-side, .menu-scrim { display: none; position: fixed; inset: var(--os-header) 0 0; z-index: 5; }
   .menu-scrim { display: block; border: 0; background: light-dark(#0f1b2d40, #00000099); }
-  .workspace-nav[data-open=true] {
-    display: block; width: min(280px, 100%); z-index: 6; background: var(--os-canvas);
-    box-shadow: 0 12px 28px rgb(15 27 45 / 16%);
+  .workspace-side[data-open=true] {
+    display: flex; width: min(var(--os-side), 100%); z-index: 6; box-shadow: 0 12px 28px rgb(15 27 45 / 16%);
   }
-  .workspace-nav a, .nav-heading, .nav-chat, .workspace-nav .workspace-new { min-height: 44px; }
   .workspace-main { grid-row: 2; }
   .workspace-page { padding: 16px; }
 }
 @media (720px < width <= 1024px) {
-  .workspace:has(.workspace-nav[data-open=true]) .workspace-brand {
+  .workspace:has(.workspace-side[data-open=true]) .workspace-brand {
     display: block; position: fixed; top: 0; left: 0; z-index: 6;
-    width: 280px; height: var(--os-header);
+    width: var(--os-side); height: var(--os-header);
   }
   .menu-toggle { position: relative; z-index: 7; }
 }

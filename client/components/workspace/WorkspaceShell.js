@@ -146,8 +146,8 @@ export default function WorkspaceShell({ children }) {
         </div>
       </header>
       {drawer && <button className="menu-scrim" aria-label="Close menu" onClick={() => setDrawer(false)} />}
-      <Suspense fallback={<nav className="workspace-nav" />}>
-        <Sidebar open={drawer} owner={owner} onNewGroup={openNewGroup} />
+      <Suspense fallback={<div className="workspace-side" />}>
+        <Sidebar key={memberId} open={drawer} owner={owner} onNewGroup={openNewGroup} />
       </Suspense>
       <main className="workspace-main" key={memberId}>
         <OwnerContext.Provider value={owner}>

@@ -7,7 +7,7 @@ import { attachFiles, checkFiles } from '../services/files.js';
 import { findLinks, linkAddress, withoutLinks } from '../services/links.js';
 import { findMentions } from '../services/mentions.js';
 import {
-  canSee, deliverMessage, KINDS, MESSAGE_FIELDS, MESSAGE_NAMES, NOTE, presentMessage, readMessage,
+  canSee, deliverMessage, KINDS, MESSAGE_FIELDS, MESSAGE_NAMES, NOTE, oneLine, presentMessage, readMessage,
 } from '../services/messages.js';
 import { publishMessagingEvent } from '../services/messaging-events.js';
 import { activePeople, groupDetails, GROUP_DETAILS_ERROR } from '../services/participants.js';
@@ -44,7 +44,7 @@ router.get('/', async (req, res) => {
             unread.total AS unread_count,
             unread.first_alert_id,
             latest.id AS last_message_id,
-            latest.body AS preview,
+            IF(latest.id IS NULL, NULL, ${oneLine('latest')}) AS preview,
             latest.created_at AS last_message_at,
             author.name AS preview_name,
             (latest.sender_member_id = mine.member_id) AS preview_mine

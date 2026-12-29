@@ -3,6 +3,10 @@ import { request, RETRY_DELAY_MS } from '@/lib/api';
 import { isForMe } from '@/lib/mentions';
 import { useMessagingEvents } from '@/lib/useMessagingEvents';
 
+// A message in one line, as the server sends it for the list: its text or, without any, the names of its files.
+const oneLine = ({ body, files, folder }) =>
+  body || [...files.map(({ name }) => name), folder?.name].filter(Boolean).join(', ') || 'Deleted file';
+
 function updatePreview(list, conversationId, message, me) {
   const chat = list.find(({ id }) => id === conversationId);
   if (!chat || (chat.last_message_id && BigInt(chat.last_message_id) >= BigInt(message.id))) return list;
@@ -10,8 +14,8 @@ function updatePreview(list, conversationId, message, me) {
     ...chat,
     unread_count: (chat.unread_count ?? 0) + (message.mine || message.kind === 'note' ? 0 : 1),
     first_alert_id: chat.first_alert_id ?? (isForMe(message, me) ? message.id : null),
-    preview: message.body,
-    preview_name: message.sender_name,
+    preview: oneLine(message),
+    preview_name: message.kind === 'note' ? null : message.sender_name,
     preview_mine: message.mine,
     last_message_at: message.created_at,
     last_message_id: message.id,
@@ -48,6 +52,14 @@ export function useInbox(memberId) {
     revision.current += 1;
     setConversations((list) => updatePreview(list, conversationId, message, memberId));
     return true;
+  });
+
+  // The files of the newest message can be deleted later.
+  const applyChange = useEffectEvent(({ conversationId, message }) => {
+    revision.current += 1;
+    setConversations((list) => list.map((chat) => (
+      chat.id === conversationId && chat.last_message_id === message.id ? { ...chat, preview: oneLine(message) } : chat
+    )));
   });
 
   const applyRead = useEffectEvent(({ conversationId, messageId }) => {
@@ -116,6 +128,7 @@ export function useInbox(memberId) {
       ['direct.message', onMessage],
       ['group.message', onMessage],
       ['project_team.message', onMessage],
+      ['message.changed', ({ detail }) => applyChange(detail)],
     ];
     for (const [event, handler] of listeners) messagingEvents.addEventListener(event, handler);
     refresh();

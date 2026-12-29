@@ -5,13 +5,14 @@ export const KINDS = ['normal', 'issue', 'error', 'suggestion'];
 // The body type of a line that nobody wrote, such as "Harbor Sports joined". Notes aren't unread or counted,
 // and can't be replied to.
 export const NOTE = 5;
-const QUOTE_LENGTH = 200; // How much of the original a reply shows.
+const LINE_LENGTH = 200;
 
-// What a reply quotes: the start of the text or, without any, the names of the files and the folder.
-const QUOTE = `IF(original.body <> '', LEFT(original.body, ${QUOTE_LENGTH}), COALESCE(
+// A message in one line, for a reply that quotes it and for the list of chats: the start of the text or, without any,
+// the names of the files and the folder. `message` is the name of its table in the query.
+export const oneLine = (message) => `IF(${message}.body <> '', LEFT(${message}.body, ${LINE_LENGTH}), COALESCE(
               (SELECT LEFT(GROUP_CONCAT(DISTINCT COALESCE(SUBSTRING_INDEX(f.folder, '/', 1), f.file_name)
-                 ORDER BY f.folder IS NOT NULL, f.id SEPARATOR ', '), ${QUOTE_LENGTH})
-               FROM message_attachments f WHERE f.message_id = original.id AND f.deleted_at IS NULL),
+                 ORDER BY f.folder IS NOT NULL, f.id SEPARATOR ', '), ${LINE_LENGTH})
+               FROM message_attachments f WHERE f.message_id = ${message}.id AND f.deleted_at IS NULL),
               'Deleted file'))`;
 
 // Single files one by one, and a folder as a summary. A deleted one only tells who deleted it.
@@ -43,7 +44,7 @@ export const MESSAGE_FIELDS = `m.id, m.sender_member_id AS sender_id, COALESCE(s
              WHERE mention.message_id = m.id) AS mentions,
             IF(original.id IS NULL, NULL, JSON_OBJECT(
               'id', CAST(original.id AS CHAR), 'sender_id', CAST(original.sender_member_id AS CHAR),
-              'sender_name', COALESCE(original_sender.name, 'Former member'), 'body', ${QUOTE}
+              'sender_name', COALESCE(original_sender.name, 'Former member'), 'body', ${oneLine('original')}
             )) AS reply_to,
             ${FILES} AS files, ${FOLDER} AS folder`;
 export const MESSAGE_NAMES = `LEFT JOIN company_members s ON s.id = m.sender_member_id
