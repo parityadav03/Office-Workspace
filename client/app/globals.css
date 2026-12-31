@@ -119,7 +119,7 @@ body {
 .workspace-rail, .workspace-nav { background: var(--os-surface); }
 .workspace-rail { flex: none; width: var(--os-rail); padding: 8px 3px; overflow-y: auto; scrollbar-width: none; }
 .rail-item {
-  display: grid; justify-items: center; gap: 4px; width: 100%; margin-bottom: 6px; padding: 6px 0;
+  position: relative; display: grid; justify-items: center; gap: 4px; width: 100%; margin-bottom: 6px; padding: 6px 0;
   border: 0; border-radius: 10px; background: none; color: var(--os-text);
   font: inherit; font-size: 10.5px; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer;
 }
@@ -127,15 +127,62 @@ body {
 .rail-item:focus-visible { outline-offset: -2px; }
 .rail-item[aria-current] { color: var(--os-active); }
 .rail-icon {
-  position: relative; display: grid; place-items: center; width: 38px; height: 32px; border-radius: 10px; color: var(--os-muted);
+  display: grid; place-items: center; width: 38px; height: 32px; border-radius: 10px; color: var(--os-muted);
 }
 .rail-new .rail-icon { border: 1px solid var(--os-blue); background: var(--os-wash); color: var(--os-active); }
 .rail-item[aria-current] .rail-icon { background: var(--os-strong); color: white; }
-.rail-icon .nav-badge {
-  position: absolute; top: -6px; left: 25px; min-width: 18px; height: 18px; margin: 0; padding: 0 5px;
-  box-shadow: 0 0 0 2px var(--os-surface);
+/* The @ and the number are on the two upper corners of the icon. */
+.rail-unread { position: absolute; top: 0; right: calc(50% - 25px); display: flex; width: 48px; }
+.rail-unread .nav-badge, .os-mark .nav-badge {
+  min-width: 18px; height: 18px; padding: 0 4px; box-shadow: 0 0 0 2px var(--os-surface);
 }
-.rail-icon .nav-alert { right: 25px; left: auto; }
+.rail-unread .nav-alert { margin-left: 0; }
+.os-mark .nav-badge { display: none; } /* The logo only has a number while the bar with the others is hidden. */
+/* With a mouse and enough room, the bar is hidden. Pointing at the left edge of the window brings it in, as a card over
+   the blurred chats. --shown is 1 while it is there. Both ways it waits a moment, in case the mouse only passes by, but
+   a click closes it at once. */
+@media (width > 1024px) and (hover: hover) {
+  body { --os-side: 264px; } /* Only the list of chats */
+  .workspace-side { position: relative; }
+  .workspace-rail {
+    --shown: 0; --wait: 0.25s;
+    position: absolute; inset: 0; z-index: 2; width: auto; padding: 0; overflow: visible; border: 0; background: none;
+    pointer-events: none;
+  }
+  .workspace-rail:is(:hover, [data-open=true]) { --shown: 1; --wait: 0.1s; }
+  .workspace-rail[data-clicked=true] { --shown: 0; --wait: 0s; }
+  /* The edge. Once the card is there it is wider, so that the mouse can come up to the card from further down. */
+  .workspace-rail::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 10px; pointer-events: auto; }
+  .workspace-rail:hover:not([data-clicked=true])::before { width: 130px; transition: width 0s var(--wait); }
+  .workspace-rail::after {
+    content: ''; position: absolute; inset: 0; z-index: -1; opacity: var(--shown); transition: opacity 0.2s var(--wait);
+    background: light-dark(rgb(244 247 251 / 78%), rgb(0 0 0 / 65%)); backdrop-filter: blur(4px);
+  }
+  .rail-card {
+    --slide: 0s;
+    position: absolute; inset: 8px 8px auto; max-height: calc(100% - 16px); padding: 8px; overflow-y: auto; scrollbar-width: none;
+    translate: calc((var(--shown) - 1) * (100% + 16px)); opacity: var(--shown); pointer-events: auto;
+    transition: translate var(--slide) var(--wait), opacity 0.15s var(--wait);
+    border: 1px solid var(--os-border); border-radius: 14px; background: var(--os-surface);
+    box-shadow: 0 2px 8px light-dark(rgb(15 27 45 / 8%), rgb(0 0 0 / 50%)), 0 16px 36px -8px light-dark(rgb(15 27 45 / 28%), #000);
+  }
+  .rail-item { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; padding: 6px 10px 6px 4px; font-size: 14px; white-space: nowrap; }
+  .rail-item:hover { background: var(--os-wash); color: var(--os-active); }
+  .rail-item:hover .rail-icon { color: var(--os-active); }
+  .rail-new:hover .rail-icon { background: var(--os-strong); color: white; }
+  /* The option in use looks like the open chat in the list. */
+  .rail-item[aria-current] { background: var(--os-strong); color: white; }
+  .rail-item[aria-current] .rail-icon { border-color: transparent; background: none; color: white; }
+  .rail-item[aria-current] .nav-badge:not(.nav-alert) { background: white; color: var(--os-strong); }
+  .rail-unread { position: static; gap: 4px; width: auto; margin: 0 0 0 auto; }
+  .rail-unread .nav-badge { box-shadow: none; }
+  .os-mark { position: relative; margin: 0 5px 0 23px; } /* In the middle above the pictures of the chats */
+  .os-mark .nav-badge:not(.nav-alert) { display: grid; position: absolute; top: -9px; right: -10px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rail-card { --slide: 0.35s cubic-bezier(0.16, 1, 0.3, 1); } /* Fast at first, then it lands softly. */
+  .rail-item, .rail-icon { transition: 0.15s; transition-property: background-color, color; }
+}
 /* The space for the scrollbar is always kept, so nothing moves sideways when the list gets longer. */
 .workspace-nav {
   flex: 1; min-width: 0; overflow: auto; padding: 8px 2px 12px 10px; scrollbar-gutter: stable; scrollbar-width: thin;
@@ -195,8 +242,25 @@ body {
 .project-text[data-open=false] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .read-more { margin-top: 4px; padding: 0; border: 0; background: none; color: var(--os-active); font: inherit; font-weight: 600; cursor: pointer; }
 .read-more:hover { text-decoration: underline; }
-/* The company's chat and the relationships of a project, side by side. */
-.discussions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+/* A button for each project, at the right of an open project and of the chats that are opened from there. */
+.workspace-main:has(> .project-nav) { display: flex; }
+.workspace-main:has(> .project-nav) > :first-child { flex: 1; min-width: 0; }
+.workspace-main:has(> .project-nav) > .workspace-page { overflow-y: auto; }
+.project-nav {
+  display: flex; flex: none; flex-direction: column; gap: 8px; width: 210px; padding: 14px 16px; overflow-y: auto;
+  border-left: 1px solid var(--os-line); background: var(--os-surface); scrollbar-width: thin;
+}
+[data-details=true] + .project-nav { display: none; } /* What ☰ opens beside a chat takes their place. */
+.project-nav h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 16px; font-weight: 700; line-height: 1.3; }
+.project-nav h2::before { content: ''; width: 4px; height: 16px; border-radius: 2px; background: var(--os-blue); }
+.project-nav a {
+  flex: none; padding: 9px 14px; border: 1px solid var(--os-border); border-radius: 10px; box-shadow: var(--os-shadow);
+  color: var(--os-ink); font-weight: 600; line-height: 1.4; text-decoration: none; overflow-wrap: anywhere;
+}
+.project-nav a:hover { border-color: var(--os-blue); background: var(--os-wash); color: var(--os-active); }
+.project-nav a[aria-current] { border-color: transparent; background: var(--os-strong); color: white; }
+/* The company's chat and the relationships of a project, side by side where there is room. */
+.discussions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr)); gap: 20px; }
 .discussions-title { margin: 0 0 12px; font-size: 18px; }
 .discussions:has(:checked) { align-items: start; } /* The other box stays small while one shows details. */
 .discussions > section > h3 { margin: 0; padding: 14px 16px 0; color: var(--os-ink); font-size: 16px; font-weight: 700; }
@@ -290,6 +354,9 @@ button.workspace-action { background: var(--os-surface); font-family: inherit; l
   }
   .workspace-main { grid-row: 2; }
   .workspace-page { padding: 16px; }
+  .workspace-main:has(> .project-nav) { display: block; } /* The buttons come below an open project. A chat has all the space. */
+  .project-nav { width: auto; border: 0; border-top: 1px solid var(--os-line); }
+  [data-details] + .project-nav { display: none; }
 }
 @media (720px < width <= 1024px) {
   .workspace:has(.workspace-side[data-open=true]) .workspace-brand {
@@ -307,5 +374,5 @@ button.workspace-action { background: var(--os-surface); font-family: inherit; l
   .workspace-tools { gap: 6px; margin-right: 10px; }
   .menu-toggle { justify-self: start; margin-left: 10px; }
   .workspace-demo select { height: 36px; max-width: 92px; }
-  .workspace-grid, .discussions { grid-template-columns: minmax(0,1fr); }
+  .workspace-grid { grid-template-columns: minmax(0,1fr); }
 }

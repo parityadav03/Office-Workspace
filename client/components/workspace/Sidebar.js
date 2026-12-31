@@ -86,6 +86,18 @@ function Unread({ chats, waiting = 0 }) {
   );
 }
 
+// Invitations and suggestions that wait for this owner's answer.
+function useWaiting(owner) {
+  const { data } = useLiveData(owner ? '/relationships/waiting' : null, INVITATION_EVENTS);
+  return data?.count;
+}
+
+// Everything that is new, for the logo, because the bar with a number for each section can be hidden.
+export function TotalUnread({ owner }) {
+  const { conversations } = useContext(InboxContext);
+  return <Unread chats={conversations} waiting={useWaiting(owner)} />;
+}
+
 // Which section's chats are listed, or null for all of them. The options on the bar choose it, and so does a page that
 // belongs to one. A chat that is opened in any other way is never missing in the list.
 function useSection(chatId, chat) {
@@ -111,7 +123,12 @@ function useSection(chatId, chat) {
 // An option on the bar: a link if it also opens a page. `children` is what waits there.
 function Option({ label, icon, href, current, onChoose, children }) {
   const props = { className: 'rail-item', 'aria-current': current || undefined };
-  const content = <><span className="rail-icon"><NavIcon name={icon} />{children}</span>{label}</>;
+  const content = (
+    <>
+      <span className="rail-icon"><NavIcon name={icon} /></span>{label}
+      <span className="rail-unread">{children}</span>
+    </>
+  );
   return href
     ? <NavLink href={href} onGo={onChoose} {...props}>{content}</NavLink>
     : <button type="button" onClick={onChoose} {...props}>{content}</button>;
@@ -120,24 +137,35 @@ function Option({ label, icon, href, current, onChoose, children }) {
 // The bar at the very left: New group, Home with all chats, and an option for each section of them.
 function Rail({ owner, section, onChoose, onNewGroup }) {
   const { conversations, creating } = useContext(InboxContext);
-  // Invitations and suggestions that wait for this owner's answer.
-  const { data: waiting } = useLiveData(owner ? '/relationships/waiting' : null, INVITATION_EVENTS);
+  const [tabbed, setTabbed] = useState(false); // Someone is in the bar with the Tab key, so it opens as for the mouse.
+  const [clicked, setClicked] = useState(false); // It closes right after a click, although the mouse is still there.
+  const waiting = useWaiting(owner);
   const pageOf = (key) => PAGES.find((page) => page.section === key && (owner || !page.ownerOnly));
+
+  function onFocus({ target }) {
+    setTabbed(target.matches(':focus-visible'));
+    setClicked(false);
+  }
+
   return (
-    <nav className="workspace-rail" aria-label="Workspace">
-      <button type="button" className="rail-item rail-new" aria-current={creating ? 'page' : undefined}
-        data-guide="new-group" onClick={onNewGroup}>
-        <span className="rail-icon"><NavIcon name="plus" /></span>New group
-      </button>
-      <Option label="Home" icon="home" href="/" current={!creating && !section} onChoose={() => onChoose(null)} />
-      <div data-guide="sections">
-        {SECTIONS.map(({ key, label, icon }) => (
-          <Option key={key} label={label} icon={icon} href={pageOf(key)?.href} current={!creating && section === key}
-            onChoose={() => onChoose(key)}>
-            <Unread chats={conversations.filter((chat) => sectionOf(chat) === key)}
-              waiting={key === 'relationships' ? waiting?.count : 0} />
-          </Option>
-        ))}
+    <nav className="workspace-rail" aria-label="Workspace" data-open={tabbed} data-clicked={clicked}
+      onFocus={onFocus} onBlur={() => setTabbed(false)}
+      onClick={() => setClicked(true)} onMouseEnter={() => setClicked(false)}>
+      <div className="rail-card">
+        <button type="button" className="rail-item rail-new" aria-current={creating ? 'page' : undefined}
+          data-guide="new-group" onClick={onNewGroup}>
+          <span className="rail-icon"><NavIcon name="plus" /></span>New group
+        </button>
+        <Option label="Home" icon="home" href="/" current={!creating && !section} onChoose={() => onChoose(null)} />
+        <div data-guide="sections">
+          {SECTIONS.map(({ key, label, icon }) => (
+            <Option key={key} label={label} icon={icon} href={pageOf(key)?.href} current={!creating && section === key}
+              onChoose={() => onChoose(key)}>
+              <Unread chats={conversations.filter((chat) => sectionOf(chat) === key)}
+                waiting={key === 'relationships' ? waiting : 0} />
+            </Option>
+          ))}
+        </div>
       </div>
     </nav>
   );
@@ -182,7 +210,7 @@ function ChatLink({ chat, current }) {
 export function Sidebar({ open, owner, onNewGroup }) {
   const api = useApi();
   const {
-    conversations, loading, error, addConversation, query, setQuery, searchRef, creating, setCreating, go,
+    conversations, loading, error, addConversation, query, setQuery, searchRef, creating, setCreating, setInProjects, go,
   } = useContext(InboxContext);
   const pathname = usePathname();
   const address = `${pathname}?${useSearchParams()}`;
@@ -192,6 +220,17 @@ export function Sidebar({ open, owner, onNewGroup }) {
   const [openError, setOpenError] = useState('');
 
   useEffect(() => { setCreating(false); }, [address, setCreating]);
+  // Opening a chat keeps the projects beside it. Any other page ends that, and so does another option on the bar.
+  useEffect(() => {
+    if (!chatId) setInProjects(pageAt(pathname)?.section === 'projects');
+  }, [chatId, pathname, setInProjects]);
+
+  function chooseSection(next) {
+    choose(next);
+    setQuery('');
+    setCreating(false);
+    if (next !== 'projects') setInProjects(false);
+  }
 
   // A search looks through all chats, whichever option is chosen.
   const q = query.trim().toLowerCase();
@@ -221,8 +260,7 @@ export function Sidebar({ open, owner, onNewGroup }) {
 
   return (
     <div id="workspace-nav" className="workspace-side" data-open={open}>
-      <Rail owner={owner} section={section} onNewGroup={onNewGroup}
-        onChoose={(next) => { choose(next); setQuery(''); setCreating(false); }} />
+      <Rail owner={owner} section={section} onNewGroup={onNewGroup} onChoose={chooseSection} />
       <nav className="workspace-nav" aria-label="Chats">
         <form className="workspace-search" role="search" data-guide="search" onSubmit={(event) => event.preventDefault()}>
           <IconSearch size={15} />

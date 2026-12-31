@@ -99,7 +99,11 @@ export default function Guide({ memberId, isNew }) {
       <div className="guide-place" aria-live="polite">
         {step && (
           <>
-            <style>{`${named(step.at)} { anchor-name: --guide; }`}</style>
+            {/* The hidden bar stays open while something in it is explained. */}
+            <style>
+              {`${named(step.at)} { anchor-name: --guide; }
+              .workspace-rail:has(${named(step.at)}) { --shown: 1; --wait: 0s; }`}
+            </style>
             <div key={step.at} className="guide-ring" />
             <div className="guide-arrow" data-side={step.side} />
             <section className="guide" data-side={step.side} aria-label="Guide">

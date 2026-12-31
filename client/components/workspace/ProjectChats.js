@@ -6,7 +6,7 @@ import { chatPath } from '@/lib/paths';
 import { Status } from '../messages/groupForms';
 import RelationshipBadge from '../messages/RelationshipBadge';
 import { describe, Details } from '../messages/RelationshipSection';
-import { describeRoster, useRosters } from '../messages/RosterMembers';
+import { describeRoster } from '../messages/RosterMembers';
 import { RosterDetails } from '../messages/RosterSection';
 import { AddButton, TickBar, TickList } from '../messages/TickList';
 import styles from '../messages/messages.module.css';
@@ -36,9 +36,8 @@ function Box({ id, title, rows, add, children }) {
 }
 
 // The company's own chat, or a way to start it, which steps back when there is a relationship chat (`related`).
-function CompanyChat({ projectId, related }) {
+function CompanyChat({ projectId, related, rosters, error }) {
   const { setCreating } = useContext(InboxContext);
-  const { rosters, error } = useRosters('projects');
   const project = rosters?.find(({ id }) => id === projectId);
 
   const rows = [];
@@ -66,10 +65,9 @@ function CompanyChat({ projectId, related }) {
 }
 
 // The project's relationship chats that this person is in. Only owners can start another one.
-function RelationshipChats({ projectId, chats }) {
+function RelationshipChats({ projectId, chats, rosters, error }) {
   const owner = useContext(OwnerContext);
   const { setCreating } = useContext(InboxContext);
-  const { rosters, error } = useRosters('relationships');
 
   const rows = [];
   for (const { id, name } of chats) {
@@ -92,12 +90,13 @@ function RelationshipChats({ projectId, chats }) {
   );
 }
 
-export default function ProjectChats({ projectId, chats }) {
+// `companyChats` and `relationships` come from useRosters.
+export default function ProjectChats({ projectId, chats, companyChats, relationships }) {
   const related = chats.filter((chat) => chat.relationship);
   return (
     <div className={`discussions ${styles.projectChats}`}>
-      <CompanyChat projectId={projectId} related={related.length > 0} />
-      <RelationshipChats projectId={projectId} chats={related} />
+      <CompanyChat projectId={projectId} related={related.length > 0} rosters={companyChats.rosters} error={companyChats.error} />
+      <RelationshipChats projectId={projectId} chats={related} rosters={relationships.rosters} error={relationships.error} />
     </div>
   );
 }

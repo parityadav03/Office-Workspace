@@ -8,7 +8,8 @@ import NewGroupPage from '../messages/NewGroupPage';
 import { useInbox } from '../messages/useInbox';
 import Guide from './Guide';
 import NavIcon from './NavIcon';
-import { NavLink, PageTitle, Sidebar } from './Sidebar';
+import { WithProjects } from './Projects';
+import { NavLink, PageTitle, Sidebar, TotalUnread } from './Sidebar';
 import ThemeToggle from './ThemeToggle';
 
 // Roles are labels only: an owner, the lead of a team, or a position. The server decides what each may do.
@@ -77,6 +78,7 @@ export default function WorkspaceShell({ children }) {
   const [drawer, setDrawer] = useState(false);
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false); // True, or what New group starts with: "section", "id", "project".
+  const [inProjects, setInProjects] = useState(false); // The projects stay beside the chats that are opened from there.
   const searchRef = useRef(null);
   const router = useRouter();
   const current = DEMO_MEMBERS.find(member => member.id === memberId);
@@ -114,13 +116,15 @@ export default function WorkspaceShell({ children }) {
 
   return (
     <DemoMemberContext.Provider value={memberId}>
-    <InboxContext.Provider value={{ ...inbox, query, setQuery, creating, setCreating, searchRef, go, findCoworker }}>
+    <InboxContext.Provider value={{
+      ...inbox, query, setQuery, creating, setCreating, inProjects, setInProjects, searchRef, go, findCoworker,
+    }}>
     <div className="workspace" onDragOver={ignoreDrop} onDrop={ignoreDrop} onKeyDown={event => {
       if (event.key === 'Escape') setDrawer(false);
     }}>
       <div className="workspace-brand">
         <NavLink href="/messages">
-          <span className="os-mark">OS</span>
+          <span className="os-mark">OS<TotalUnread owner={owner} /></span>
           <span className="brand-label">Office OS<strong>Messages</strong></span>
           <NavIcon name="next" />
         </NavLink>
@@ -151,10 +155,12 @@ export default function WorkspaceShell({ children }) {
       </Suspense>
       <main className="workspace-main" key={memberId}>
         <OwnerContext.Provider value={owner}>
-          {creating && memberId
-            ? <NewGroupPage start={creating} owner={owner} onClose={() => setCreating(false)}
-              onCreated={group => go(`/messages?conversation=${encodeURIComponent(group.id)}`)} />
-            : children}
+          <WithProjects>
+            {creating && memberId
+              ? <NewGroupPage start={creating} owner={owner} onClose={() => setCreating(false)}
+                onCreated={group => go(`/messages?conversation=${encodeURIComponent(group.id)}`)} />
+              : children}
+          </WithProjects>
         </OwnerContext.Provider>
       </main>
     </div>

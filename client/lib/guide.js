@@ -8,13 +8,16 @@ export const PARTS = [
     steps: [
       {
         at: 'boxes', side: 'bottom', title: 'This is your Home',
-        text: 'Click a box to see who and what you can reach. Home, on the left, always brings you back here.',
+        text: 'Click a box to see who and what you can reach. Home, in the bar at the left edge, always brings you back here.',
       },
       {
         at: 'cards', side: 'bottom', title: 'This is your Home',
-        text: 'Shortcuts to your projects and your chats. Home, on the left, always brings you back here.',
+        text: 'Shortcuts to your projects and your chats. Home, in the bar at the left edge, always brings you back here.',
       },
-      { at: 'new-group', side: 'right', title: 'New group', text: 'Use it to talk with several people at once.' },
+      {
+        at: 'new-group', side: 'right', title: 'New group',
+        text: 'Use it to talk with several people at once. To open this bar, move the mouse to the left edge of the window.',
+      },
       {
         at: 'sections', side: 'right', title: 'Choose what you see',
         text: 'Click one of these four to see only those chats. Home brings all of them back.',

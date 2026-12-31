@@ -231,8 +231,12 @@
 .rosterList li + li { border-top: 1px solid var(--line); }
 .rosterRow { display: flex; align-items: center; gap: 12px; min-height: 52px; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; }
 .rosterRow:has(:disabled) { color: var(--muted); cursor: default; }
-.rosterRow small { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 400; text-align: right; }
-.rosterRow input { width: 16px; height: 16px; accent-color: var(--brand); }
+/* When space is short, this text wraps before the name does. */
+.rosterRow small {
+  flex-shrink: 99; min-width: 110px; margin-left: auto;
+  color: var(--muted); font-size: 12px; font-weight: 400; text-align: right; text-wrap: pretty;
+}
+.rosterRow input { flex-shrink: 0; width: 16px; height: 16px; accent-color: var(--brand); }
 .rosterBar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
   padding: 0 16px; border-bottom: 1px solid var(--line);
